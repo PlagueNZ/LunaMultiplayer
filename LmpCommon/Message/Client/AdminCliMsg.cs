@@ -23,6 +23,7 @@ namespace LmpCommon.Message.Client
             [(ushort)AdminMessageType.Dekessler] = typeof(AdminDekesslerMsgData),
             [(ushort)AdminMessageType.Nuke] = typeof(AdminNukeMsgData),
             [(ushort)AdminMessageType.RestartServer] = typeof(AdminRestartServerMsgData),
+            [(ushort)AdminMessageType.SetGameParameters] = typeof(AdminSetGameParametersMsgData),
         };
 
         public override ClientMessageType MessageType => ClientMessageType.Admin;

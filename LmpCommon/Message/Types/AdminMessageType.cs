@@ -7,6 +7,7 @@
         Kick,
         Dekessler,
         Nuke,
-        RestartServer
+        RestartServer,
+        SetGameParameters   // PiMP 0.31.0-pimp.18 (30 Nov 2026): the universe difficulty (Universe/GameParameters.cfg)
     }
 }

@@ -22,6 +22,41 @@ namespace Server.Pimp
         /// <summary>The file's text, or false (and empty) when the universe has none or it cannot be read.</summary>
         public static bool TryRead(out string text) => TryRead(FilePath, out text);
 
+        /// <summary>Largest file accepted from an admin: far above any real difficulty block (tens of KB).</summary>
+        public const int MaxChars = 1 << 20;
+
+        /// <summary>
+        /// An admin's new difficulty (S2): saved as the universe's file. The previous file, if any, is kept beside
+        /// it as GameParameters.cfg.&lt;UTC&gt; (the plan's undo). The text must hold a PARAMETERS node; nothing else
+        /// inside it is checked, so any mod's tab is kept as it is.
+        /// </summary>
+        public static bool Save(string text, string playerName) => Save(FilePath, text, playerName, DateTime.UtcNow);
+
+        public static bool Save(string path, string text, string playerName, DateTime nowUtc)
+        {
+            if (string.IsNullOrWhiteSpace(text) || text.Length > MaxChars || !text.Contains("PARAMETERS"))
+            {
+                LunaLog.Warning($"[PiMP] universe difficulty from {playerName} refused: {(string.IsNullOrWhiteSpace(text) ? "empty" : text.Length > MaxChars ? $"{text.Length} chars, over {MaxChars}" : "no PARAMETERS node")}");
+                return false;
+            }
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(path) ?? ".");
+                if (File.Exists(path))
+                    File.Copy(path, $"{path}.{nowUtc:yyyyMMdd-HHmmss}", true);
+                var tmp = path + ".tmp";
+                File.WriteAllText(tmp, text);
+                File.Move(tmp, path, true);
+                LunaLog.Normal($"[PiMP] universe difficulty set by {playerName}: {text.Length} chars saved to {FileName}");
+                return true;
+            }
+            catch (Exception e)
+            {
+                LunaLog.Error($"[PiMP] universe difficulty from {playerName} not saved: {e.Message}");
+                return false;
+            }
+        }
+
         public static bool TryRead(string path, out string text)
         {
             text = string.Empty;

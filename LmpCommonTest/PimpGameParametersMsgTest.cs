@@ -94,6 +94,26 @@ namespace LmpCommonTest
             Assert.IsTrue(r.PrintMotdInChat);
         }
 
+        [TestMethod]
+        public void TestTheAdminMessageRoundTrips()
+        {
+            var cli = new ClientMessageFactory();
+            var d = cli.CreateNewMessageData<LmpCommon.Message.Data.Admin.AdminSetGameParametersMsgData>();
+            d.AdminPassword = "secret pass";
+            d.GameParametersNode = Node;
+            var msg = cli.CreateNew<LmpCommon.Message.Client.AdminCliMsg>(d);
+            var send = Client.CreateMessage(msg.GetMessageSize());
+            msg.Serialize(send);
+            var bytes = send.ReadBytes(send.LengthBytes);
+            var recv = Client.CreateIncomingMessage(NetIncomingMessageType.Data, bytes);
+            recv.LengthBits = send.LengthBits;
+            var back = cli.Deserialize(recv, Environment.TickCount);
+            Assert.IsInstanceOfType(back.Data, typeof(LmpCommon.Message.Data.Admin.AdminSetGameParametersMsgData));
+            var r = (LmpCommon.Message.Data.Admin.AdminSetGameParametersMsgData)back.Data;
+            Assert.AreEqual("secret pass", r.AdminPassword);
+            Assert.AreEqual(Node, r.GameParametersNode);
+        }
+
         // Lidgren writes a string's byte count as a 7-bit variable-length integer.
         private static int LengthPrefix(string s)
         {

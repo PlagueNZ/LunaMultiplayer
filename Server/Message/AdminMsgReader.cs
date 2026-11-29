@@ -44,6 +44,11 @@ namespace Server.Message
                         CommandHandler.Commands["nukeksc"].Func(null);
                         msgData.Response = AdminResponse.Ok;
                         break;
+                    case AdminMessageType.SetGameParameters:
+                        // PiMP universe difficulty (S2, 30 Nov 2026): the admin's whole PARAMETERS node, saved for every join.
+                        var gp = (AdminSetGameParametersMsgData)message.Data;
+                        msgData.Response = Pimp.PimpGameParameters.Save(gp.GameParametersNode, client.PlayerName) ? AdminResponse.Ok : AdminResponse.Error;
+                        break;
                     case AdminMessageType.RestartServer:
                         LunaLog.Debug($"{client.PlayerName}: Requested a server restart");
                         CommandHandler.Commands["restartserver"].Func(null);
