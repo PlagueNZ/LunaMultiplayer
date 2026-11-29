@@ -57,7 +57,7 @@ namespace LmpClient.Systems.Warp
                             System.SkipSubspaceProcess = true;
                             System.CurrentSubspace = data.SubspaceKey;
                             var completed = data.SubspaceKey;
-                            System.QueuePimpEvent(() => WarpEvent.onWarpCompleted.Fire(completed));
+                            System.QueueWarpEvent(() => WarpEvent.onWarpCompleted.Fire(completed));
                         }
                     }
                     break;
@@ -70,9 +70,9 @@ namespace LmpClient.Systems.Warp
                 case WarpMessageType.AuthoritativeStates:
                     {
                         // PiMP (W3): copy now; the message is recycled when this returns.
-                        var states = Pimp.PimpEndOfWarpStates.From((WarpAuthoritativeStatesMsgData)msgData);
+                        var states = LmpClient.Systems.Warp.EndOfWarpStates.From((WarpAuthoritativeStatesMsgData)msgData);
                         LunaLog.Log($"[LMP][PiMP] End-of-warp states from the server: {states.VesselIds.Length} vessel(s) at t={states.Ut:F1}, subspace {states.Subspace}");
-                        System.QueuePimpEvent(() =>
+                        System.QueueWarpEvent(() =>
                         {
                             states.ReceivedUt = Planetarium.GetUniversalTime();
                             WarpEvent.onAuthoritativeStates.Fire(states);
@@ -85,21 +85,21 @@ namespace LmpClient.Systems.Warp
                         var d = (WarpAskMsgData)msgData;
                         int id = d.ProposalId; string who = d.Proposer; var mode = d.Mode; double target = d.TargetUt; bool physics = d.Physics;
                         double rate = d.RequestedRate, timeout = d.TimeoutS, alarm = d.AlarmUt; string alarmName = d.AlarmName;
-                        Pimp.PimpConsensusUi.Post(() => Pimp.PimpConsensusUi.Instance?.OnAsk(id, who, mode, target, physics, rate, timeout, alarm, alarmName));
+                        LmpClient.Systems.Warp.ConsensusUi.Post(() => LmpClient.Systems.Warp.ConsensusUi.Instance?.OnAsk(id, who, mode, target, physics, rate, timeout, alarm, alarmName));
                     }
                     break;
                 case WarpMessageType.Result:
                     {
                         var d = (WarpResultMsgData)msgData;
                         int id = d.ProposalId; bool started = d.Started; string text = d.Text;
-                        Pimp.PimpConsensusUi.Post(() => Pimp.PimpConsensusUi.Instance?.OnResult(id, started, text));
+                        LmpClient.Systems.Warp.ConsensusUi.Post(() => LmpClient.Systems.Warp.ConsensusUi.Instance?.OnResult(id, started, text));
                     }
                     break;
                 case WarpMessageType.Clock:
                     {
                         // PiMP (W4.1): the consensus warp clock. Stored and logged; games follow it from W4.2.
                         var clock = ((WarpClockMsgData)msgData).ToClock();
-                        System.PimpWarpClock = clock;
+                        System.WarpClock = clock;
                         LunaLog.Log($"[LMP][PiMP] Warp clock: {clock}");
                     }
                     break;

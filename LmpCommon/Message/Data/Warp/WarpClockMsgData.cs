@@ -1,13 +1,13 @@
 ﻿using Lidgren.Network;
 using LmpCommon.Message.Base;
 using LmpCommon.Message.Types;
-using LmpCommon.Pimp;
+using LmpCommon.Time;
 
 namespace LmpCommon.Message.Data.Warp
 {
     /// <summary>
     /// PiMP consensus warp (plan W4.1, 25 Oct 2026): the warp clock of a subspace (see
-    /// <see cref="PimpWarpClock"/>). Server to client: sent to everyone when a consensus warp starts,
+    /// <see cref="WarpClock"/>). Server to client: sent to everyone when a consensus warp starts,
     /// is stopped, or lands, and to a joining game after its subspace list.
     /// </summary>
     public class WarpClockMsgData : WarpBaseMsgData
@@ -27,9 +27,9 @@ namespace LmpCommon.Message.Data.Warp
 
         public override string ClassName { get; } = nameof(WarpClockMsgData);
 
-        public PimpWarpClock ToClock() => new PimpWarpClock(SubspaceKey, T0Ticks, Offset0, Rate, Target, Physics, Limit, Proposer);
+        public WarpClock ToClock() => new WarpClock(SubspaceKey, T0Ticks, Offset0, Rate, Target, Physics, Limit, Proposer);
 
-        public void From(PimpWarpClock c)
+        public void From(WarpClock c)
         {
             SubspaceKey = c.SubspaceKey;
             T0Ticks = c.T0Ticks;

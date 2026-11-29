@@ -184,7 +184,7 @@ namespace LmpClient.Systems.VesselProtoSys
         {
             if (VesselCommon.IsSpectating) return;
             // PiMP (14 Nov 2026): KSP clearing the nodes as flight ends is not the player's removal.
-            if (Pimp.PimpNodeTeardown.Active) return;
+            if (LmpClient.Systems.ManeuverNodeSys.NodeTeardown.Active) return;
             if (!LockSystem.LockQuery.UpdateLockBelongsToPlayer(vessel.id, SettingsSystem.CurrentSettings.PlayerName)) return;
 
             System.MessageSender.SendVesselMessage(vessel);

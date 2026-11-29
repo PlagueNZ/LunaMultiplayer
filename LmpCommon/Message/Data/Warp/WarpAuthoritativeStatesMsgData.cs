@@ -14,7 +14,7 @@ namespace LmpCommon.Message.Data.Warp
     /// periapsis, mean anomaly, epoch, reference body index). <see cref="Frame"/> is optional
     /// data from whatever produced the states, passed through unread by LMP (PiMP: the server's
     /// frame vectors, so the game can turn the elements into its own frame).
-    /// Server to client only. Sent by Server.Pimp.PimpWarpStates; fired on the client as
+    /// Server to client only. Sent by Server.System.WarpStates; fired on the client as
     /// WarpEvent.onAuthoritativeStates.
     /// </summary>
     public class WarpAuthoritativeStatesMsgData : WarpBaseMsgData
@@ -26,7 +26,7 @@ namespace LmpCommon.Message.Data.Warp
         public int SubspaceKey;
         public double Ut;
         public int StateCount;
-        public PimpVesselState[] States = new PimpVesselState[0];
+        public EndOfWarpVesselState[] States = new EndOfWarpVesselState[0];
         public int FrameCount;
         public double[] Frame = new double[0];
 
@@ -54,11 +54,11 @@ namespace LmpCommon.Message.Data.Warp
             Ut = lidgrenMsg.ReadDouble();
             StateCount = lidgrenMsg.ReadInt32();
             if (States.Length < StateCount)
-                States = new PimpVesselState[StateCount];
+                States = new EndOfWarpVesselState[StateCount];
             for (var i = 0; i < StateCount; i++)
             {
                 if (States[i] == null)
-                    States[i] = new PimpVesselState();
+                    States[i] = new EndOfWarpVesselState();
                 States[i].Deserialize(lidgrenMsg);
             }
             FrameCount = lidgrenMsg.ReadInt32();
@@ -71,12 +71,12 @@ namespace LmpCommon.Message.Data.Warp
         internal override int InternalGetMessageSize()
         {
             return base.InternalGetMessageSize() + sizeof(int) + sizeof(double) + sizeof(int) +
-                   StateCount * PimpVesselState.ByteCount + sizeof(int) + FrameCount * sizeof(double);
+                   StateCount * EndOfWarpVesselState.ByteCount + sizeof(int) + FrameCount * sizeof(double);
         }
     }
 
     /// <summary>PiMP (W3): one vessel's orbit at <see cref="WarpAuthoritativeStatesMsgData.Ut"/>.</summary>
-    public class PimpVesselState
+    public class EndOfWarpVesselState
     {
         public System.Guid VesselId;
         /// <summary>Inclination, eccentricity, semi-major axis, LAN, argument of periapsis,

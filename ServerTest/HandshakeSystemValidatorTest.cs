@@ -29,7 +29,7 @@ namespace ServerTest
         }
 
         [TestMethod]
-        public void TestPimpRefusesStockVersions()
+        public void TestTheForkRefusesStockVersions()
         {
             // PiMP: client and server are a matched pair on 0.31. Stock 0.29 and 0.30 builds
             // (upstream's 0.30 <-> 0.29 cross-compatibility) must not be accepted.

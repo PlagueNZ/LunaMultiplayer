@@ -20,7 +20,7 @@ namespace LmpClient.Systems.Admin
             {
                 case AdminMessageType.Reply:
                     // PiMP universe difficulty (S2, 30 Nov 2026): the reply to setting it shows its own message.
-                    if (Pimp.PimpGameParameters.OnAdminReply(((AdminReplyMsgData)msgData).Response)) break;
+                    if (LmpClient.Systems.SettingsSys.UniverseDifficulty.OnAdminReply(((AdminReplyMsgData)msgData).Response)) break;
                     LunaScreenMsg.PostScreenMessage($"Admin command reply: {((AdminReplyMsgData)msgData).Response}", 5f, ScreenMessageStyle.UPPER_RIGHT);
                     break;
                 default:

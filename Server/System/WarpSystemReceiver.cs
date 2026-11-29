@@ -18,8 +18,8 @@ namespace Server.System
             {
                 if (message.PlayerCreator != client.PlayerName) return;
                 // PiMP (W4.1): in WarpMode.Consensus nobody makes a subspace of their own; warps go
-                // through the shared warp clock (Server.Pimp.PimpConsensusWarp).
-                if (Pimp.PimpConsensusWarp.Enabled)
+                // through the shared warp clock (global::Server.System.ConsensusWarp).
+                if (global::Server.System.ConsensusWarp.Enabled)
                 {
                     LunaLog.Warning($"[PiMP] {client.PlayerName} tried to create a subspace under WarpMode Consensus; refused");
                     return;

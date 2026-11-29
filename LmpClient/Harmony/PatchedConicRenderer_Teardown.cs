@@ -1,19 +1,25 @@
 using HarmonyLib;
-using LmpClient.Pimp;
+using LmpClient.Systems.Warp;
+using LmpClient.Systems.ModApi;
+using LmpClient.Systems.ManeuverNodeSys;
+using LmpClient.Systems.PartCatalogSys;
+using LmpClient.Systems.Scenario;
+using LmpClient.Systems.SettingsSys;
+using LmpClient.Utilities;
 
 // ReSharper disable All
 
 namespace LmpClient.Harmony
 {
     /// <summary>
-    /// PiMP (14 Nov 2026): KSP deletes every manoeuvre node when flight ends. See <see cref="PimpNodeTeardown"/>.
+    /// PiMP (14 Nov 2026): KSP deletes every manoeuvre node when flight ends. See <see cref="NodeTeardown"/>.
     /// </summary>
     [HarmonyPatch(typeof(PatchedConicRenderer))]
     [HarmonyPatch("OnSceneSwitch")]
     public class PatchedConicRenderer_OnSceneSwitch
     {
         [HarmonyPrefix]
-        private static void PrefixOnSceneSwitch(PatchedConicRenderer __instance) => PimpNodeTeardown.Begin(__instance);
+        private static void PrefixOnSceneSwitch(PatchedConicRenderer __instance) => NodeTeardown.Begin(__instance);
     }
 
     [HarmonyPatch(typeof(PatchedConicRenderer))]
@@ -21,6 +27,6 @@ namespace LmpClient.Harmony
     public class PatchedConicRenderer_OnDestroy
     {
         [HarmonyPrefix]
-        private static void PrefixOnDestroy(PatchedConicRenderer __instance) => PimpNodeTeardown.Begin(__instance);
+        private static void PrefixOnDestroy(PatchedConicRenderer __instance) => NodeTeardown.Begin(__instance);
     }
 }

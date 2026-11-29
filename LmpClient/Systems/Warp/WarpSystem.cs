@@ -37,7 +37,7 @@ namespace LmpClient.Systems.Warp
                 {
                     var oldSubspace = _currentSubspace;
                     _currentSubspace = value;
-                    QueuePimpEvent(() => WarpEvent.onSubspaceChanged.Fire(oldSubspace, value));
+                    QueueWarpEvent(() => WarpEvent.onSubspaceChanged.Fire(oldSubspace, value));
 
                     if (!ClientSubspaceList.ContainsKey(SettingsSystem.CurrentSettings.PlayerName))
                         ClientSubspaceList.TryAdd(SettingsSystem.CurrentSettings.PlayerName, _currentSubspace);
@@ -66,7 +66,7 @@ namespace LmpClient.Systems.Warp
         public bool SyncedToLastSubspace { get; set; }
 
         /// <summary>PiMP (W4.1): the server's consensus warp clock, if any (WarpMode.Consensus).</summary>
-        public volatile LmpCommon.Pimp.PimpWarpClock PimpWarpClock;
+        public volatile LmpCommon.Time.WarpClock WarpClock;
 
         public List<SubspaceDisplayEntry> SubspaceEntries { get; set; } = new List<SubspaceDisplayEntry>();
 
@@ -78,14 +78,14 @@ namespace LmpClient.Systems.Warp
 
         protected override bool ProcessMessagesInUnityThread => false;
 
-        // PiMP (W1): warp events raised off the Unity thread, fired by FirePimpEvents in Update.
-        private readonly ConcurrentQueue<Action> _pimpEvents = new ConcurrentQueue<Action>();
+        // PiMP (W1): warp events raised off the Unity thread, fired by FireWarpEvents in Update.
+        private readonly ConcurrentQueue<Action> _warpEvents = new ConcurrentQueue<Action>();
 
-        public void QueuePimpEvent(Action fire) => _pimpEvents.Enqueue(fire);
+        public void QueueWarpEvent(Action fire) => _warpEvents.Enqueue(fire);
 
-        private void FirePimpEvents()
+        private void FireWarpEvents()
         {
-            while (_pimpEvents.TryDequeue(out var fire))
+            while (_warpEvents.TryDequeue(out var fire))
             {
                 try { fire(); }
                 catch (Exception e) { LunaLog.LogError($"[LMP]: PiMP warp event handler threw: {e}"); }
@@ -95,8 +95,8 @@ namespace LmpClient.Systems.Warp
         protected override void OnDisabled()
         {
             base.OnDisabled();
-            while (_pimpEvents.TryDequeue(out _)) { }
-            PimpWarpClock = null;
+            while (_warpEvents.TryDequeue(out _)) { }
+            WarpClock = null;
             GameEvents.onTimeWarpRateChanged.Remove(WarpEvents.OnTimeWarpChanged);
             GameEvents.onLevelWasLoadedGUIReady.Remove(WarpEvents.OnSceneChanged);
             ClientSubspaceList.Clear();
@@ -113,7 +113,7 @@ namespace LmpClient.Systems.Warp
             base.OnEnabled();
             GameEvents.onTimeWarpRateChanged.Add(WarpEvents.OnTimeWarpChanged);
             GameEvents.onLevelWasLoadedGUIReady.Add(WarpEvents.OnSceneChanged);
-            SetupRoutine(new RoutineDefinition(0, RoutineExecution.Update, FirePimpEvents));
+            SetupRoutine(new RoutineDefinition(0, RoutineExecution.Update, FireWarpEvents));
             if (SettingsSystem.ServerSettings.WarpMode != WarpMode.None)
             {
                 SetupRoutine(new RoutineDefinition(100, RoutineExecution.Update, CheckWarpStopped));
@@ -272,7 +272,7 @@ namespace LmpClient.Systems.Warp
             if (!Subspaces.ContainsKey(subspace)) return 0d;
 
             // PiMP (W4.2): a subspace the consensus warp clock drives moves at the clock's rate.
-            var clock = PimpWarpClock;
+            var clock = WarpClock;
             var offset = clock != null && clock.SubspaceKey == subspace
                 ? clock.OffsetAt(LmpCommon.Time.LunaNetworkTime.UtcNow.Ticks, TimeSyncSystem.ServerStartTime)
                 : Subspaces[subspace];

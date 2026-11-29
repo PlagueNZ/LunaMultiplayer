@@ -109,13 +109,13 @@ namespace Server.Plugin
         }
 
         //Fire OnUpdate
-        // PiMP (W1): the optional warp callbacks, only for plugins that implement IPimpWarpPlugin.
-        /// <summary>PiMP (W4.2): a consensus warp's clock landed; tells IPimpConsensusWarpPlugin plugins.</summary>
+        // PiMP (W1): the optional warp callbacks, only for plugins that implement IWarpPlugin.
+        /// <summary>PiMP (W4.2): a consensus warp's clock landed; tells IConsensusWarpPlugin plugins.</summary>
         public static void FireOnConsensusWarpLanded(int subspaceId, double universeTime)
         {
             lock (ListLock)
             {
-                foreach (var plugin in LoadedPlugins.OfType<IPimpConsensusWarpPlugin>())
+                foreach (var plugin in LoadedPlugins.OfType<IConsensusWarpPlugin>())
                 {
                     try
                     {
@@ -135,7 +135,7 @@ namespace Server.Plugin
         {
             lock (ListLock)
             {
-                foreach (var plugin in LoadedPlugins.OfType<IPimpWarpPlugin>())
+                foreach (var plugin in LoadedPlugins.OfType<IWarpPlugin>())
                 {
                     try
                     {
@@ -155,7 +155,7 @@ namespace Server.Plugin
         {
             lock (ListLock)
             {
-                foreach (var plugin in LoadedPlugins.OfType<IPimpWarpPlugin>())
+                foreach (var plugin in LoadedPlugins.OfType<IWarpPlugin>())
                 {
                     try
                     {

@@ -438,7 +438,7 @@ namespace LmpClient
             SetCommNetParams(HighLogic.CurrentGame);
             // PiMP universe difficulty (S1, 30 Nov 2026): the server's file, every stock and mod tab, wins
             // over the fixed list above. After SetCommNetParams, so also after any postfix on it.
-            Pimp.PimpGameParameters.Apply(HighLogic.CurrentGame);
+            LmpClient.Systems.SettingsSys.UniverseDifficulty.Apply(HighLogic.CurrentGame);
 
             //Set universe time
             HighLogic.CurrentGame.flightState.universalTime = WarpSystem.Singleton.CurrentSubspaceTime;
@@ -598,8 +598,8 @@ namespace LmpClient
 
             //Flightstate is null on new Game();
             returnGame.flightState = new FlightState();
-            // PiMP (14 Nov 2026): the player's own map filters, kept across joins (PimpMapFilters).
-            returnGame.flightState.mapViewFilterState = Pimp.PimpMapFilters.StartState;
+            // PiMP (14 Nov 2026): the player's own map filters, kept across joins (MapFilters).
+            returnGame.flightState.mapViewFilterState = LmpClient.Utilities.MapFilters.StartState;
 
             returnGame.startScene = GameScenes.SPACECENTER;
 

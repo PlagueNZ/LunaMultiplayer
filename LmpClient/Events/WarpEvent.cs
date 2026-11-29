@@ -19,6 +19,6 @@ namespace LmpClient.Events
         // PiMP (warp plan W3, 25 Oct 2026): the server's states of every vessel nobody flies, at one
         // game time just after it caught up with a warp that ended in this game's subspace. Fired on
         // the Unity thread with a copy of the message.
-        public static EventData<Pimp.PimpEndOfWarpStates> onAuthoritativeStates;
+        public static EventData<LmpClient.Systems.Warp.EndOfWarpStates> onAuthoritativeStates;
     }
 }

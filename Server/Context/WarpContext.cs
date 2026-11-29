@@ -54,7 +54,7 @@ namespace Server.Context
                     if (Subspaces.IsEmpty) return 0;
                     var latest = LatestSubspace;
                     // PiMP (W4.1): in WarpMode.Consensus a running warp moves the latest subspace's offset.
-                    return Pimp.PimpConsensusWarp.TryOffset(latest, out var moving) ? moving : latest.Time;
+                    return global::Server.System.ConsensusWarp.TryOffset(latest, out var moving) ? moving : latest.Time;
                 }
                 catch (global::System.InvalidOperationException) { return 0; }
             }

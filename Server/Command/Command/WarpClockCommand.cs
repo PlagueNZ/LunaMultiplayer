@@ -1,6 +1,6 @@
 ﻿using Server.Command.Command.Base;
 using Server.Log;
-using Server.Pimp;
+using Server.System;
 using System;
 using System.Globalization;
 
@@ -20,10 +20,10 @@ namespace Server.Command.Command
             {
                 var ahead = double.NaN;
                 if (a.Length >= 3 && !double.TryParse(a[2], NumberStyles.Float, CultureInfo.InvariantCulture, out ahead)) ahead = double.NaN;
-                result = PimpConsensusWarp.Start(rate, ahead);
+                result = ConsensusWarp.Start(rate, ahead);
             }
-            else if (a.Length >= 1 && a[0] == "stop") result = PimpConsensusWarp.Stop();
-            else if (a.Length >= 1 && a[0] == "status") result = PimpConsensusWarp.Status();
+            else if (a.Length >= 1 && a[0] == "stop") result = ConsensusWarp.Stop();
+            else if (a.Length >= 1 && a[0] == "status") result = ConsensusWarp.Status();
             else result = "usage: /warpclock start <rate> [seconds of game time] | stop | status";
             LunaLog.Normal("[PiMP] /warpclock: " + result);
             return true;
