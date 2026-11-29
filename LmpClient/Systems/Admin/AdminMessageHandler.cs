@@ -23,6 +23,11 @@ namespace LmpClient.Systems.Admin
                     if (LmpClient.Systems.SettingsSys.UniverseDifficulty.OnAdminReply(((AdminReplyMsgData)msgData).Response)) break;
                     LunaScreenMsg.PostScreenMessage($"Admin command reply: {((AdminReplyMsgData)msgData).Response}", 5f, ScreenMessageStyle.UPPER_RIGHT);
                     break;
+                case AdminMessageType.GameParametersChanged:
+                    // PiMP universe difficulty (S3, 30 Nov 2026): an admin changed it; every game online applies it.
+                    var changed = (AdminGameParametersChangedMsgData)msgData;
+                    SettingsSys.UniverseDifficulty.OnChanged(changed.GameParametersNode, changed.SetBy);
+                    break;
                 default:
                     throw new ArgumentOutOfRangeException();
             }

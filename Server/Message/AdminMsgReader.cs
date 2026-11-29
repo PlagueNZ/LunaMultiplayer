@@ -48,6 +48,15 @@ namespace Server.Message
                         // PiMP universe difficulty (S2, 30 Nov 2026): the admin's whole PARAMETERS node, saved for every join.
                         var gp = (AdminSetGameParametersMsgData)message.Data;
                         msgData.Response = global::Server.System.UniverseDifficulty.Save(gp.GameParametersNode, client.PlayerName) ? AdminResponse.Ok : AdminResponse.Error;
+                        if (msgData.Response == AdminResponse.Ok)
+                        {
+                            // S3 (30 Nov 2026): every game online gets the new difficulty now, the admin's own included.
+                            var changed = ServerContext.ServerMessageFactory.CreateNewMessageData<AdminGameParametersChangedMsgData>();
+                            changed.AdminPassword = string.Empty;
+                            changed.GameParametersNode = gp.GameParametersNode;
+                            changed.SetBy = client.PlayerName;
+                            MessageQueuer.SendToAllClients<AdminSrvMsg>(changed);
+                        }
                         break;
                     case AdminMessageType.RestartServer:
                         LunaLog.Debug($"{client.PlayerName}: Requested a server restart");

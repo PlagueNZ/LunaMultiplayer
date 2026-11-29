@@ -92,14 +92,24 @@ namespace LmpClient.Systems.SettingsSys
         }
 
         /// <summary>The admin typed the password and pressed "Set difficulty".</summary>
-        internal static void OpenWindow(string password)
+        internal static void OpenWindow(string password) => OpenWindow(password, true);
+
+        /// <summary>
+        /// S3: the admin window's "Universe difficulty" button, in a running universe. KSP's window opens as in a
+        /// running single-player game (newGame false), which leaves out the settings mods mark new-game-only.
+        /// </summary>
+        internal static void OpenWindowMidway() => OpenWindow(AdminSystem.Singleton.AdminPassword, false);
+
+        private static void OpenWindow(string password, bool newGame)
         {
             if (string.IsNullOrEmpty(password)) return;
             AdminSystem.Singleton.AdminPassword = password;
             var game = HighLogic.CurrentGame;
             if (game == null) return;
-            // newGame true: every setting, the new-game-only ones included, as when starting a career.
-            DifficultyOptionsMenu.Create(game.Mode, game.Parameters, true, (pars, accepted) =>
+            // The window edits the object it is given, so it gets a copy: nothing changes in this game until the
+            // server has saved it (OnAdminReply, OnChanged). newGame true (S2): every setting, the new-game-only
+            // ones included, as when starting a career.
+            DifficultyOptionsMenu.Create(game.Mode, Copy(game.Parameters), newGame, (pars, accepted) =>
             {
                 if (!accepted || pars == null)
                 {
@@ -108,6 +118,32 @@ namespace LmpClient.Systems.SettingsSys
                 }
                 Send(pars);
             });
+        }
+
+        private static GameParameters Copy(GameParameters pars)
+        {
+            var node = new ConfigNode();
+            pars.Save(node);
+            return new GameParameters(node);
+        }
+
+        /// <summary>
+        /// S3: the server says an admin changed the universe's difficulty (AdminGameParametersChangedMsgData, sent to
+        /// every game online). Applied to the running game as KSP's own pause-menu settings do: the parameters
+        /// change and OnGameSettingsApplied fires. A mod that reads a setting only when a game loads sees it at the
+        /// next join, hence the note.
+        /// </summary>
+        internal static void OnChanged(string node, string setBy)
+        {
+            if (string.IsNullOrEmpty(node)) return;
+            SettingsSystem.ServerSettings.GameParametersSet = true;
+            SettingsSystem.ServerSettings.GameParametersNode = node;
+            if (HighLogic.CurrentGame != null && Load(HighLogic.CurrentGame, node, out var tabs))
+            {
+                GameEvents.OnGameSettingsApplied.Fire();
+                LunaLog.Log($"[LMP]: [PiMP] Universe difficulty changed by {setBy}: {tabs} tab(s) applied");
+            }
+            LunaScreenMsg.PostScreenMessage($"{setBy} changed the universe difficulty. Some mods only read their settings when a game loads: rejoin if a change does not show.", 8f, ScreenMessageStyle.UPPER_CENTER);
         }
 
         private static void Send(GameParameters pars)

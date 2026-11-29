@@ -19,6 +19,7 @@ namespace LmpCommon.Message.Server
         protected override Dictionary<ushort, Type> SubTypeDictionary { get; } = new Dictionary<ushort, Type>
         {
             [(ushort)AdminMessageType.Reply] = typeof(AdminReplyMsgData),
+            [(ushort)AdminMessageType.GameParametersChanged] = typeof(AdminGameParametersChangedMsgData),
         };
 
         public override ServerMessageType MessageType => ServerMessageType.Admin;

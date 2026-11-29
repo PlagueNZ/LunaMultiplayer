@@ -44,6 +44,12 @@ namespace LmpClient.Windows.Admin
                 AdminSystem.Singleton.MessageSender.SendServerRestartMsg();
                 Display = false;
             }
+            // PiMP universe difficulty (S3, 30 Nov 2026): change every tab, any mod's included, for the whole universe.
+            if (HighLogic.CurrentGame != null && GUILayout.Button("Universe difficulty"))
+            {
+                UniverseDifficulty.OpenWindowMidway();
+                Display = false;
+            }
 
             GUI.enabled = true;
             GUILayout.EndHorizontal();
