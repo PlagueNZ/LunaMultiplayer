@@ -70,6 +70,16 @@ namespace LmpCommon.Message.Data.Settings
         public int MinCraftLibraryRequestIntervalMs;
         public bool PrintMotdInChat;
 
+        /// <summary>
+        /// PiMP 0.31.0-pimp.18 (30 Nov 2026, the universe difficulty plan S1): the universe's difficulty as
+        /// KSP saves it, the whole PARAMETERS node with every stock tab and every mod's tab, from the server's
+        /// Universe/GameParameters.cfg. Set false and empty when the universe has none (then joining is as
+        /// before: the fields above). Written LAST so an older client stops reading before them, and read
+        /// only when bits remain, so a newer client still reads an older server's reply.
+        /// </summary>
+        public bool GameParametersSet;
+        public string GameParametersNode = string.Empty;
+
         public override string ClassName { get; } = nameof(SettingsReplyMsgData);
 
         internal override void InternalSerialize(NetOutgoingMessage lidgrenMsg)
@@ -134,6 +144,8 @@ namespace LmpCommon.Message.Data.Settings
             lidgrenMsg.Write(MaxScreenshotHeight);
             lidgrenMsg.Write(MinCraftLibraryRequestIntervalMs);
             lidgrenMsg.Write(PrintMotdInChat);
+            lidgrenMsg.Write(GameParametersSet);
+            lidgrenMsg.Write(GameParametersNode ?? string.Empty);
         }
 
         internal override void InternalDeserialize(NetIncomingMessage lidgrenMsg)
@@ -198,12 +210,23 @@ namespace LmpCommon.Message.Data.Settings
             MaxScreenshotHeight = lidgrenMsg.ReadInt32();
             MinCraftLibraryRequestIntervalMs = lidgrenMsg.ReadInt32();
             PrintMotdInChat = lidgrenMsg.ReadBoolean();
+            if (lidgrenMsg.Position < lidgrenMsg.LengthBits)
+            {
+                GameParametersSet = lidgrenMsg.ReadBoolean();
+                GameParametersNode = lidgrenMsg.ReadString();
+            }
+            else
+            {
+                GameParametersSet = false;
+                GameParametersNode = string.Empty;
+            }
         }
 
         internal override int InternalGetMessageSize()
         {
             return base.InternalGetMessageSize() + sizeof(WarpMode) + sizeof(GameMode) + sizeof(TerrainQuality) + sizeof(GameDifficulty) +
-                sizeof(bool) * 24 + sizeof(int) * 9 + sizeof(float) * 19 + ConsoleIdentifier.GetByteCount();
+                sizeof(bool) * 24 + sizeof(int) * 9 + sizeof(float) * 19 + ConsoleIdentifier.GetByteCount() +
+                sizeof(bool) + (GameParametersNode ?? string.Empty).GetByteCount();
         }
     }
 }

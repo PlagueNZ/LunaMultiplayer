@@ -436,6 +436,9 @@ namespace LmpClient
             HighLogic.CurrentGame.Parameters = SettingsSystem.ServerSettings.ServerParameters;
             SetAdvancedParams(HighLogic.CurrentGame);
             SetCommNetParams(HighLogic.CurrentGame);
+            // PiMP universe difficulty (S1, 30 Nov 2026): the server's file, every stock and mod tab, wins
+            // over the fixed list above. After SetCommNetParams, so also after any postfix on it.
+            Pimp.PimpGameParameters.Apply(HighLogic.CurrentGame);
 
             //Set universe time
             HighLogic.CurrentGame.flightState.universalTime = WarpSystem.Singleton.CurrentSubspaceTime;

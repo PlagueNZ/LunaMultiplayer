@@ -4,6 +4,8 @@ using LmpCommon.Message.Interface;
 using LmpCommon.Message.Server;
 using Server.Client;
 using Server.Context;
+using Server.Log;
+using Server.Pimp;
 using Server.Message.Base;
 using Server.Server;
 using Server.Settings.Structures;
@@ -82,6 +84,12 @@ namespace Server.Message
                 msgData.EnableGroundStations = GameplaySettings.SettingsStore.ExtraGroundstations;
                 msgData.PlasmaBlackout = GameplaySettings.SettingsStore.ReentryBlackout;
             }
+
+            // PiMP universe difficulty (S1, 30 Nov 2026): every stock and mod tab, when the universe has its file.
+            msgData.GameParametersSet = PimpGameParameters.TryRead(out var gameParameters);
+            msgData.GameParametersNode = gameParameters;
+            if (msgData.GameParametersSet)
+                LunaLog.Debug($"[PiMP] universe difficulty sent to {client.PlayerName} ({gameParameters.Length} chars of {PimpGameParameters.FileName})");
 
             MessageQueuer.SendToClient<SetingsSrvMsg>(client, msgData);
         }

@@ -158,6 +158,7 @@
     <Compile Include="Pimp\PimpConsensusFollower.cs" />
     <Compile Include="Pimp\PimpScenarioOrder.cs" />
     <Compile Include="Pimp\PimpPartCatalog.cs" />
+    <Compile Include="Pimp\PimpGameParameters.cs" />
     <Compile Include="Pimp\PimpFlightPlanGuard.cs" />
     <Compile Include="Pimp\PimpMapFilters.cs" />
     <Compile Include="Pimp\PimpNodeTeardown.cs" />

@@ -27,5 +27,8 @@ namespace LmpClient.Systems.SettingsSys
         public int MaxScreenshotHeight { get; set; }
         public int MinCraftLibraryRequestIntervalMs { get; set; }
         public bool PrintMotdInChat { get; set; }
+        /// <summary>PiMP universe difficulty (S1, 30 Nov 2026): the server's Universe/GameParameters.cfg, if it has one.</summary>
+        public bool GameParametersSet { get; set; }
+        public string GameParametersNode { get; set; } = string.Empty;
     }
 }
