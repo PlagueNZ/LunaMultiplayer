@@ -100,6 +100,27 @@ namespace Server.Server
             _ = StartReceivingMessagesAsync();
         }
 
+        /// <summary>Longest the receive loop sleeps with nothing to read (it wakes at once when a message arrives).</summary>
+        private const int IdleWakeMs = 500;
+
+        /// <summary>
+        /// Waits until the handle is signalled or the timeout passes, without holding a thread
+        /// (a thread-pool wait registration). Throws OperationCanceledException on shutdown.
+        /// </summary>
+        internal static Task WaitForSignalAsync(WaitHandle handle, int timeoutMs, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var wait = ThreadPool.RegisterWaitForSingleObject(handle, (_, timedOut) => done.TrySetResult(!timedOut), null, timeoutMs, true);
+            var cancel = token.Register(() => done.TrySetCanceled(token));
+            return done.Task.ContinueWith(t =>
+            {
+                wait.Unregister(null);
+                cancel.Dispose();
+                return t;
+            }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default).Unwrap();
+        }
+
         public static async Task StartReceivingMessagesAsync()
         {
             // A single PeriodicTimer replaces the per-empty-poll `await Task.Delay(...)` that
@@ -110,8 +131,15 @@ namespace Server.Server
             // Period is captured at start time and clamped to >=1 ms because PeriodicTimer rejects
             // a non-positive period; this matches the "Keep this value low but at least above 2ms"
             // guidance on SendReceiveThreadTickMs without crashing on misconfiguration.
-            var tickMs = Math.Max(1, IntervalSettings.SettingsStore.SendReceiveThreadTickMs);
-            using var idleTimer = new PeriodicTimer(TimeSpan.FromMilliseconds(tickMs));
+            //
+            // PiMP fork (30 Nov 2026): no polling. The loop sleeps on Lidgren's MessageReceivedEvent,
+            // which Lidgren sets each time it queues an incoming message, and wakes at once; an empty
+            // server no longer wakes 200 times a second (most of plain LMP's ~12% of a core when idle,
+            // measured on a copy of lmp-main). The event is created here, before the first message, so
+            // Lidgren signals it from the start; it is an AutoResetEvent, so a message queued between
+            // ReadMessage returning null and the wait still wakes the loop. IdleWakeMs only bounds how
+            // long shutdown waits.
+            var received = Server.MessageReceivedEvent;
             var shutdownToken = MainServer.CancellationTokenSrc.Token;
 
             try
@@ -220,10 +248,7 @@ namespace Server.Server
                     }
                     else
                     {
-                        // WaitForNextTickAsync returns false when the timer is disposed or the
-                        // token is cancelled. Either signal means "stop looping" so we just exit.
-                        if (!await idleTimer.WaitForNextTickAsync(shutdownToken))
-                            break;
+                        await WaitForSignalAsync(received, IdleWakeMs, shutdownToken);
                     }
                 }
             }

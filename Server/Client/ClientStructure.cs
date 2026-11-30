@@ -36,6 +36,23 @@ namespace Server.Client
         public string PlayerName { get; set; } = "Unknown";
         public PlayerStatus PlayerStatus { get; set; } = new PlayerStatus();
         public ConcurrentQueue<IServerMessageBase> SendMessageQueue { get; } = new ConcurrentQueue<IServerMessageBase>();
+
+        /// <summary>
+        /// PiMP fork (30 Nov 2026): set when a message is queued for this client, so its send loop sleeps
+        /// until there is something to send instead of checking the queue every SendReceiveThreadTickMs
+        /// (each connected player used to add 200 wake-ups a second; one idle player doubled plain LMP's CPU).
+        /// </summary>
+        private readonly AutoResetEvent _messageQueued = new AutoResetEvent(false);
+
+        /// <summary>Longest the send loop sleeps with nothing queued (it re-checks the connection then).</summary>
+        private const int IdleWakeMs = 500;
+
+        /// <summary>Queues a message for this client and wakes its send loop.</summary>
+        public void Enqueue(IServerMessageBase message)
+        {
+            SendMessageQueue.Enqueue(message);
+            _messageQueued.Set();
+        }
         public int Subspace { get; set; } = int.MinValue; //Leave it as min value. When client connect we force them client side to go to latest subspace
         public float SubspaceRate { get; set; } = 1f;
 
@@ -91,9 +108,11 @@ namespace Server.Client
 
                 try
                 {
-                    await Task.Delay(IntervalSettings.SettingsStore.SendReceiveThreadTickMs, token);
+                    // An AutoResetEvent: a message queued after the queue was found empty, before this
+                    // wait, has already set it, so the loop wakes at once.
+                    await LidgrenServer.WaitForSignalAsync(_messageQueued, IdleWakeMs, token);
                 }
-                catch (TaskCanceledException)
+                catch (OperationCanceledException)
                 {
                     break;
                 }

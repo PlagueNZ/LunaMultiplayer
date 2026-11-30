@@ -94,7 +94,7 @@ namespace Server.Server
         {
             if (msg?.Data == null) return;
 
-            client?.SendMessageQueue.Enqueue(msg);
+            client?.Enqueue(msg);
         }
 
         private static T GenerateMessage<T>(IMessageData data) where T : class, IServerMessageBase
