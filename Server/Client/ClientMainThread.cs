@@ -14,6 +14,9 @@ namespace Server.Client
 {
     public class ClientMainThread
     {
+        /// <summary>The main loop's tick while nobody is connected (PiMP fork, 30 Nov 2026).</summary>
+        private const int IdleTickMs = 250;
+
         public static async Task ThreadMainAsync()
         {
             // PeriodicTimer instead of per-tick Task.Delay. At idle this loop runs ~200 times/sec
@@ -29,17 +32,40 @@ namespace Server.Client
 
             try
             {
-                using var mainTimer = new PeriodicTimer(TimeSpan.FromMilliseconds(tickMs));
-                while (ServerContext.ServerRunning)
+                // PiMP fork (30 Nov 2026): the PeriodicTimer exists only while someone is connected. A
+                // PeriodicTimer keeps firing every period whether or not anything waits on it, so holding one
+                // through the idle 250 ms waits still woke the timer thread 100 times a second.
+                PeriodicTimer mainTimer = null;
+                try
                 {
-                    //Check timers
-                    NukeCommand.CheckTimer();
-                    DekesslerCommand.CheckTimer();
+                    while (ServerContext.ServerRunning)
+                    {
+                        //Check timers
+                        NukeCommand.CheckTimer();
+                        DekesslerCommand.CheckTimer();
 
-                    LmpPluginHandler.FireOnUpdate(); //Run plugin update
+                        LmpPluginHandler.FireOnUpdate(); //Run plugin update
 
-                    if (!await mainTimer.WaitForNextTickAsync(shutdownToken))
-                        break;
+                        // PiMP fork (30 Nov 2026): with nobody connected, tick 4 times a second instead of every
+                        // MainTimeTick. Nothing here needs more: the Nuke and Dekessler timers count minutes, and
+                        // the bridge plugin's OnUpdate only times out a connected player's body report. The first
+                        // connection brings the normal tick back on the next pass.
+                        if (ServerContext.Clients.IsEmpty)
+                        {
+                            mainTimer?.Dispose();
+                            mainTimer = null;
+                            await Task.Delay(IdleTickMs, shutdownToken);
+                            continue;
+                        }
+
+                        mainTimer ??= new PeriodicTimer(TimeSpan.FromMilliseconds(tickMs));
+                        if (!await mainTimer.WaitForNextTickAsync(shutdownToken))
+                            break;
+                    }
+                }
+                finally
+                {
+                    mainTimer?.Dispose();
                 }
             }
             catch (OperationCanceledException)

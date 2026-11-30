@@ -415,7 +415,13 @@ namespace Lidgren.Network
 			if (m_socket == null)
 				return;
 
-			if (!m_socket.Poll(1000, SelectMode.SelectRead)) // wait up to 1 ms for data to arrive
+			// PiMP fork (30 Nov 2026): with no connection, no handshake and nothing unsent there is no
+			// heartbeat work (resends, timeouts, flushes), so wait up to 50 ms instead of 1 ms. Poll still
+			// returns the moment a packet arrives, so a new player's first packet is read at once; with any
+			// connection it is 1 ms as before. An empty LMP server woke this thread ~1,000 times a second
+			// (3.3% of a core of lmp-main's ~8% idle on pimp.19).
+			int pollMicroseconds = (m_connections.Count == 0 && m_handshakes.Count == 0 && m_unsentUnconnectedMessages.Count == 0) ? 50000 : 1000;
+			if (!m_socket.Poll(pollMicroseconds, SelectMode.SelectRead)) // wait for data to arrive
 				return;
 
 			//if (m_socket == null || m_socket.Available < 1)
