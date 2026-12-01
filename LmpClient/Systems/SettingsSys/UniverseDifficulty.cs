@@ -45,7 +45,11 @@ namespace LmpClient.Systems.SettingsSys
             try
             {
                 var root = ConfigNode.Parse(text);
-                var node = root != null && root.HasNode("PARAMETERS") ? root.GetNode("PARAMETERS") : root;
+                // pimp.22 (1 Dec 2026): pimp.18 to 21 sent "{ PARAMETERS { ... } }" (an unnamed root around the node),
+                // which parses as root > unnamed node > PARAMETERS; looking at the top level only, Load then applied
+                // the wrapper and nothing changed ("1 tab(s) applied", seen on lmp-main). Files saved that way are
+                // still read: PARAMETERS is looked for one level down too.
+                var node = FindParameters(root, 2) ?? root;
                 if (node == null || (node.CountNodes == 0 && node.CountValues == 0))
                 {
                     LunaLog.LogError("[LMP]: [PiMP] Universe difficulty: no PARAMETERS in the server's file; LMP's settings stand");
@@ -62,6 +66,19 @@ namespace LmpClient.Systems.SettingsSys
                 LunaLog.LogError($"[LMP]: [PiMP] Universe difficulty not applied: {e.Message}; LMP's settings stand");
                 return false;
             }
+        }
+
+        private static ConfigNode FindParameters(ConfigNode node, int depth)
+        {
+            if (node == null) return null;
+            if (node.HasNode("PARAMETERS")) return node.GetNode("PARAMETERS");
+            if (depth <= 0) return null;
+            foreach (ConfigNode child in node.nodes)
+            {
+                var found = FindParameters(child, depth - 1);
+                if (found != null) return found;
+            }
+            return null;
         }
 
         // ---- S2: an admin sets it on a universe that has none ----
@@ -152,9 +169,9 @@ namespace LmpClient.Systems.SettingsSys
             {
                 var node = new ConfigNode("PARAMETERS");
                 pars.Save(node);
-                var root = new ConfigNode();
-                root.AddNode(node);
-                _pendingNode = root.ToString();
+                // pimp.22: the node itself ("PARAMETERS { ... }"), as the server's tests have it; it was wrapped in an
+                // unnamed root before, which Load did not see through (see Load).
+                _pendingNode = node.ToString();
 
                 var msgData = NetworkMain.CliMsgFactory.CreateNewMessageData<AdminSetGameParametersMsgData>();
                 msgData.AdminPassword = AdminSystem.Singleton.AdminPassword;
