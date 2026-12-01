@@ -251,6 +251,15 @@ namespace LmpClient
             CompatibilityChecker.SpawnDialog();
             InstallChecker.SpawnDialog();
 
+            // PiMP fork (1 Dec 2026): Awake stops early on an unsupported KSP or a bad install, before the
+            // events and Harmony patches exist; starting the systems then threw thousands of exceptions
+            // (seen on KSP Retooled before 1.13 was accepted). Show the dialog and stay off instead.
+            if (!CompatibilityChecker.IsCompatible() || !InstallChecker.IsCorrectlyInstalled())
+            {
+                Enabled = false;
+                return;
+            }
+
             LocalizationContainer.LoadLanguages();
             LocalizationContainer.LoadLanguage(SettingsSystem.CurrentSettings.Language);
 
