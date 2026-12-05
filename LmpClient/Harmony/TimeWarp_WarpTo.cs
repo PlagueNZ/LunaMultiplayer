@@ -19,7 +19,8 @@ namespace LmpClient.Harmony
         [HarmonyPrefix]
         private static bool Prefix(double __0)
         {
-            if (!ConsensusFollower.Active || ConsensusFollower.Driving) return true;
+            // Solo warp S3: alone, KSP's own warp-to works (the map, Principia, Kerbal Alarm Clock, MechJeb).
+            if (!ConsensusFollower.Active || ConsensusFollower.Driving || Systems.Warp.SoloWarp.Solo) return true;
             ConsensusUi.RequestTo(__0, Source());
             return false;
         }

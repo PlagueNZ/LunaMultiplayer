@@ -40,7 +40,8 @@ namespace LmpClient.Systems.Warp
 
         internal static bool AllowRate(int rateIndex)
         {
-            if (!Active || ConsensusFollower.Driving) return true;
+            // Solo warp S3 (Jacob, 5 Dec 2026): alone, KSP's own warp works; the server's clock follows this game.
+            if (!Active || ConsensusFollower.Driving || SoloWarp.Solo) return true;
             // W4.3 (Jacob, 25 Oct): under Consensus the warp keys and the time gauge's buttons open the
             // request window, or, during a group warp, change its rate or stop it (the proposer only).
             if (SettingsSystem.ServerSettings.WarpMode == WarpMode.Consensus) return ConsensusUi.OnPlayerRate(rateIndex);

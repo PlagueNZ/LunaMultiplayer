@@ -68,6 +68,13 @@ namespace LmpClient.Systems.Warp
                 _following = false; _landing = false; Driving = false;
                 return;
             }
+            // Solo warp S3: alone, the player drives KSP's warp and the server's clock follows this game.
+            if (SoloWarp.Solo)
+            {
+                _following = false; _landing = false; Driving = false;
+                ClearBanner();
+                return;
+            }
             var c = WarpSystem.Singleton.WarpClock;
             var now = LunaNetworkTime.UtcNow.Ticks;
             var start = TimeSyncSystem.ServerStartTime;

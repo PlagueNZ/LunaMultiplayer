@@ -156,6 +156,7 @@
     <Compile Include="Systems\Warp\WarpGuard.cs" />
     <Compile Include="Systems\Warp\EndOfWarpStates.cs" />
     <Compile Include="Systems\Warp\ConsensusFollower.cs" />
+    <Compile Include="Systems\Warp\SoloWarp.cs" />
     <Compile Include="Systems\Scenario\ScenarioOrder.cs" />
     <Compile Include="Systems\PartCatalogSys\PartCatalog.cs" />
     <Compile Include="Systems\SettingsSys\UniverseDifficulty.cs" />

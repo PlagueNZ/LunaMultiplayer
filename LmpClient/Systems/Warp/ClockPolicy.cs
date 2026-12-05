@@ -156,6 +156,15 @@ namespace LmpClient.Systems.Warp
                     EndHold(null);
                     return false;
                 }
+                // Solo warp S3 (Jacob, 5 Dec 2026: lead all the time): alone and caught up, this game is the
+                // clock; the server follows its reports (SoloWarp), so LMP's sync stands aside.
+                if (SoloWarp.Leading)
+                {
+                    // Undo a catch-up or slow-down rate of ours; at a warp index KSP owns timeScale (physics warp).
+                    if (TimeWarp.CurrentRateIndex == 0) Time.timeScale = 1f;
+                    EndHold(null);
+                    return false;
+                }
                 if (!LmpWouldSync) { EndHold(null); return true; }
 
                 var errorS = TimeSyncSystem.CurrentErrorSec;   // < 0: behind the server
