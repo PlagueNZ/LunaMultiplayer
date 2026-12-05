@@ -118,8 +118,12 @@ namespace LmpClient.Systems.Warp
             }
 
             EnsureMode(c.Physics);
+            // A lower rate takes effect at once (pimp.24). KSP eases a rate change over about half a
+            // second; easing down from 1,000x to 100x on 5 Dec ran the game 281 s past the server's clock
+            // in that half second, and Principia cannot go back, so the game then sat at half speed for
+            // minutes. Raising the rate stays eased: a game behind the clock is closed by the clock sync.
             var idx = RailsIndexFor(c.Rate, c.Physics);
-            if (TimeWarp.CurrentRateIndex != idx) SetRate(idx);
+            if (TimeWarp.CurrentRateIndex != idx) SetRate(idx, idx < TimeWarp.CurrentRateIndex);
             Report(c.Physics);
 
             if (Time.realtimeSinceStartup >= _nextLog)
