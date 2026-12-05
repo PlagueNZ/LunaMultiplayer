@@ -104,5 +104,53 @@ namespace ServerTest
             msg.Solo = true; msg.Player = "Plague";
             Assert.AreEqual(14, (int)msg.WarpMessageType);
         }
+
+        // Solo warp S2 (5 Dec 2026): the clock follows the solo game's reports.
+        [TestMethod]
+        public void TestSoloReportsMoveTheClock()
+        {
+            var saved = new Dictionary<int, Subspace>(WarpContext.Subspaces);
+            var s = WarpSettings.SettingsStore;
+            var savedSettings = (s.WarpMode, s.ConsensusSoloWarp, s.ConsensusAskWhenAlone);
+            var savedStart = TimeContext.StartTime;
+            try
+            {
+                WarpContext.Subspaces.Clear();
+                WarpContext.Subspaces.TryAdd(10, new Subspace(10, 5000, "Server"));
+                TimeContext.StartTime = LmpCommon.Time.LunaNetworkTime.UtcNow.AddSeconds(-1000);
+                s.WarpMode = WarpMode.Consensus; s.ConsensusSoloWarp = true; s.ConsensusAskWhenAlone = false;
+                var a = FakeClient();
+                var b = FakeClient();
+                ConsensusWarp.SetSoloForTest(a);
+                LmpCommon.Message.Data.Warp.WarpReport R(double ut, double rate) => new LmpCommon.Message.Data.Warp.WarpReport { CanWarp = true, Ut = ut, Rate = rate };
+
+                var u0 = WarpContext.UniverseTime;
+                Assert.IsFalse(ConsensusWarp.HandleSoloReport(a, new LmpCommon.Message.Data.Warp.WarpReport()), "a report with no time (pimp.25 and before) is not solo");
+                Assert.IsTrue(ConsensusWarp.HandleSoloReport(a, R(u0 + 1000, 1000)));
+                Assert.AreEqual(u0 + 1000, WarpContext.UniverseTime, 0.5, "the clock jumps to the solo game's time");
+                Assert.IsTrue(ConsensusWarp.HandleSoloReport(a, R(u0 + 900, 1000)));
+                Assert.AreEqual(u0 + 1000, WarpContext.UniverseTime, 0.5, "never before the game's previous report");
+                Assert.IsTrue(ConsensusWarp.HandleSoloReport(b, R(u0 + 5000, 1000)));
+                Assert.AreEqual(u0 + 1000, WarpContext.UniverseTime, 0.5, "a game that is not solo does not move it");
+                Assert.IsTrue(ConsensusWarp.HandleSoloReport(a, R(u0 + 2000.5, 1)));
+                Assert.AreEqual(u0 + 2000.5, WarpContext.UniverseTime, 0.5, "the final report at 1x");
+                // A game at 0.9x real time: one real second later it reports 0.9 s on, the clock ran 1 s.
+                Thread.Sleep(1000);
+                Assert.IsTrue(ConsensusWarp.HandleSoloReport(a, R(u0 + 2001.4, 1)));
+                Assert.AreEqual(u0 + 2001.4, WarpContext.UniverseTime, 0.05, "a slow game a fraction of a second behind the clock's 1x is followed back");
+                var u2 = WarpContext.UniverseTime;
+                ConsensusWarp.HandleSoloReport(a, R(u2 - 10, 1));
+                Assert.IsTrue(WarpContext.UniverseTime >= u2 - 0.1, "10 s behind: the game catches up first, the clock stays");
+                Assert.IsFalse(ConsensusWarp.Clock.IsWarping, "the solo clock is never a group warp");
+            }
+            finally
+            {
+                ConsensusWarp.SetSoloForTest(null);
+                (s.WarpMode, s.ConsensusSoloWarp, s.ConsensusAskWhenAlone) = savedSettings;
+                TimeContext.StartTime = savedStart;
+                WarpContext.Subspaces.Clear();
+                foreach (var kv in saved) WarpContext.Subspaces.TryAdd(kv.Key, kv.Value);
+            }
+        }
     }
 }

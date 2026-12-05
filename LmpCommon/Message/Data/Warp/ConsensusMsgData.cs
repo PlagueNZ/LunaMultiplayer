@@ -20,6 +20,10 @@ namespace LmpCommon.Message.Data.Warp
         /// <summary>This game's next alarm (universe time), NaN when none.</summary>
         public double NextAlarmUt = double.NaN;
         public string AlarmName = string.Empty;
+        /// <summary>Solo warp S2 (5 Dec 2026): this game's universe time when it sent the report, NaN when not given.</summary>
+        public double Ut = double.NaN;
+        /// <summary>Solo warp S2: KSP's warp rate in this game then (1 at rest), NaN when not given.</summary>
+        public double Rate = double.NaN;
 
         public void Serialize(NetOutgoingMessage m)
         {
@@ -28,6 +32,8 @@ namespace LmpCommon.Message.Data.Warp
             m.Write(MaxRate);
             m.Write(NextAlarmUt);
             m.Write(AlarmName ?? string.Empty);
+            m.Write(Ut);
+            m.Write(Rate);
         }
 
         public void Deserialize(NetIncomingMessage m)
@@ -37,13 +43,21 @@ namespace LmpCommon.Message.Data.Warp
             MaxRate = m.ReadDouble();
             NextAlarmUt = m.ReadDouble();
             AlarmName = m.ReadString();
+            // Solo warp S2: written last, and absent from games up to pimp.25. The report ends every
+            // message that carries it (propose, vote, report), so what is left is exactly these two.
+            Ut = Rate = double.NaN;
+            if (m.LengthBits - m.Position >= 2 * 64)
+            {
+                Ut = m.ReadDouble();
+                Rate = m.ReadDouble();
+            }
         }
 
-        public int GetByteCount() => 1 + (Reason ?? string.Empty).GetByteCount() + 2 * sizeof(double) + (AlarmName ?? string.Empty).GetByteCount();
+        public int GetByteCount() => 1 + (Reason ?? string.Empty).GetByteCount() + 4 * sizeof(double) + (AlarmName ?? string.Empty).GetByteCount();
 
         public void CopyFrom(WarpReport r)
         {
-            CanWarp = r.CanWarp; Reason = r.Reason; MaxRate = r.MaxRate; NextAlarmUt = r.NextAlarmUt; AlarmName = r.AlarmName;
+            CanWarp = r.CanWarp; Reason = r.Reason; MaxRate = r.MaxRate; NextAlarmUt = r.NextAlarmUt; AlarmName = r.AlarmName; Ut = r.Ut; Rate = r.Rate;
         }
     }
 

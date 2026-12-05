@@ -130,6 +130,7 @@ namespace Server.System
 
         public static void HandleReport(ClientStructure client, WarpReport report)
         {
+            if (HandleSoloReport(client, report)) return;   // solo warp S2: the solo game moves the clock
             lock (Gate)
             {
                 if (!WarpRunning) return;

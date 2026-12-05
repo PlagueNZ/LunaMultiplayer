@@ -1,4 +1,7 @@
 using LmpCommon.Message.Data.Warp;
+using LmpCommon.Time;
+using System;
+using System.Globalization;
 using LmpCommon.Message.Server;
 using Server.Client;
 using Server.Context;
@@ -18,11 +21,24 @@ namespace Server.System
     /// warp is running (one that is running finishes first; its landing re-checks). Re-checked at a
     /// handshake (HandshakeSystem), a disconnect (ClientConnectionHandler) and a landing (Check); every
     /// change is sent to everyone, and the state to a joining game after its warp clock (SendTo).
-    /// S1 only decides and tells; the clock following the solo game is S2, the game's side S3.
+    /// S1 decides and tells. S2 (5 Dec 2026): the clock follows the solo game's reports (HandleSoloReport).
+    /// The game's side is S3.
     /// </summary>
     public static partial class ConsensusWarp
     {
         private static ClientStructure _solo;
+
+        // S2: the solo game's reports.
+        /// <summary>How far back a report may set the clock: a game slower than real time falls behind the
+        /// clock's 1x between reports (0.1 s a second at 0.9x); further back is a game still catching up.</summary>
+        public const double SoloBackS = 2;
+        /// <summary>Real seconds after solo ends in which its last game's final report still counts (its warp
+        /// stops when a second game joins, and the report arrives after the server has ended solo).</summary>
+        public const double SoloGraceS = 5;
+        private static double _soloLastUt = double.NaN, _soloLastRate = 1;
+        private static ClientStructure _soloEnded;
+        private static long _soloEndedTicks;
+        private static DateTime _nextSoloLog, _nextIgnoredLog;
 
         /// <summary>The game alone that leads the clock, or null.</summary>
         public static ClientStructure SoloPlayer => _solo;
@@ -45,12 +61,30 @@ namespace Server.System
                 var clients = ClientRetriever.GetAuthenticatedClients();
                 var pick = PickSolo(clients, SoloEnabled, WarpRunning);
                 if (ReferenceEquals(pick, _solo)) return;
+                if (_solo != null && pick == null)
+                {
+                    // S2: everyone gets the clock as the solo game left it (a joining game gets it after its
+                    // subspace list too); the solo game's final report may still follow (SoloGraceS).
+                    _soloEnded = _solo;
+                    _soloEndedTicks = NowTicks;
+                    var latest = WarpContext.Subspaces.IsEmpty ? null : WarpContext.LatestSubspace;
+                    var c = _clock ?? (latest != null ? WarpClock.AtRest(latest.Id, NowTicks, latest.Time) : null);
+                    _solo = null;
+                    if (c != null) Set(c, "as solo warp left it");
+                }
                 _solo = pick;
+                if (pick != null) { _soloLastUt = double.NaN; _soloLastRate = 1; }   // kept when ending: a late final report ends its warp
                 LunaLog.Normal(pick != null
                     ? $"[PiMP] Solo warp on: {pick.PlayerName} is alone and leads the clock ({why})"
                     : $"[PiMP] Solo warp off: {Describe(clients)} ({why})");
                 MessageQueuer.SendToAllClients<WarpSrvMsg>(SoloMessage());
             }
+        }
+
+        /// <summary>Tests only: makes <paramref name="c"/> the solo game without a handshake.</summary>
+        internal static void SetSoloForTest(ClientStructure c)
+        {
+            lock (Gate) { _solo = c; _soloEnded = null; _soloLastUt = double.NaN; _soloLastRate = 1; }
         }
 
         /// <summary>The current solo state to one game (after its warp clock).</summary>
@@ -77,5 +111,77 @@ namespace Server.System
             if (clients.Length > 1) return clients.Length + " players online";
             return "a group warp is running";
         }
+
+        /// <summary>
+        /// S2: a report from the solo game moves the clock to the game's time. True when it was handled
+        /// as solo (the caller does nothing more); false for every other report (group warp logic).
+        /// The clock jumps to each report and runs at 1x between reports, so during the game's warp the
+        /// server trails it by at most one report; at 1x a slow game is up to SoloBackS behind and is
+        /// followed back. Never behind the game's own previous report; never below another subspace.
+        /// When the game's rate falls back to 1 its warp ended: the end-of-warp states follow (W3).
+        /// </summary>
+        public static bool HandleSoloReport(ClientStructure client, WarpReport r)
+        {
+            if (r == null || double.IsNaN(r.Ut) || double.IsInfinity(r.Ut)) return false;
+            lock (Gate)
+            {
+                if (WarpRunning) return false;
+                var now = NowTicks;
+                var solo = _solo != null && ReferenceEquals(client, _solo);
+                var late = !solo && ReferenceEquals(client, _soloEnded) && (now - _soloEndedTicks) / (double)TimeSpan.TicksPerSecond <= SoloGraceS;
+                if (!solo && !late)
+                {
+                    if (DateTime.UtcNow >= _nextIgnoredLog)
+                    {
+                        _nextIgnoredLog = DateTime.UtcNow.AddSeconds(10);
+                        LunaLog.Normal($"[PiMP] Solo warp: report from {client.PlayerName} at t={F(r.Ut)} ignored (not solo)");
+                    }
+                    return true;
+                }
+                var rate = double.IsNaN(r.Rate) || r.Rate < 1 ? 1 : r.Rate;
+                if (!double.IsNaN(_soloLastUt) && r.Ut < _soloLastUt)
+                {
+                    LunaLog.Normal($"[PiMP] Solo warp: report from {client.PlayerName} at t={F(r.Ut)} ignored (before its previous one, t={F(_soloLastUt)})");
+                    return true;
+                }
+                var u = UniverseNow;
+                if (r.Ut < u - SoloBackS)
+                {
+                    if (DateTime.UtcNow >= _nextIgnoredLog)
+                    {
+                        _nextIgnoredLog = DateTime.UtcNow.AddSeconds(10);
+                        LunaLog.Normal($"[PiMP] Solo warp: report from {client.PlayerName} at t={F(r.Ut)} ignored ({F(u - r.Ut)} s behind the clock; the game catches up first)");
+                    }
+                    return true;
+                }
+                var latest = WarpContext.LatestSubspace;
+                var offset = r.Ut - (now - StartTicks) / (double)TimeSpan.TicksPerSecond;
+                foreach (var kv in WarpContext.Subspaces)
+                    if (kv.Key != latest.Id && kv.Value.Time > offset) offset = kv.Value.Time;
+                latest.Time = offset;
+                var c = WarpClock.AtRest(latest.Id, now, offset);
+                if (late) Set(c, $"set to {client.PlayerName}'s final report after solo ended");
+                else _clock = c;
+
+                if (rate > 1 && !(_soloLastRate > 1))
+                    LunaLog.Normal($"[PiMP] Solo warp: {client.PlayerName} warping at {rate:G6}x from t={F(r.Ut)}");
+                else if (!(rate > 1) && _soloLastRate > 1)
+                {
+                    LunaLog.Normal($"[PiMP] Solo warp: {client.PlayerName}'s warp ended at t={F(r.Ut)}; end-of-warp states follow");
+                    Plugin.LmpPluginHandler.FireOnConsensusWarpLanded(latest.Id, r.Ut);
+                }
+                else if (DateTime.UtcNow >= _nextSoloLog)
+                {
+                    _nextSoloLog = DateTime.UtcNow.AddSeconds(10);
+                    LunaLog.Normal($"[PiMP] Solo warp: clock at {client.PlayerName}'s t={F(r.Ut)}, rate {rate:G6}x (was {F(u)})");
+                }
+                _soloLastUt = r.Ut;
+                _soloLastRate = rate;
+                if (late) { _soloEnded = null; }
+                return true;
+            }
+        }
+
+        private static string F(double x) => x.ToString("F1", CultureInfo.InvariantCulture);
     }
 }
