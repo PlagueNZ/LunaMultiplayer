@@ -41,6 +41,8 @@ namespace Server.Client
                 LmpPluginHandler.FireOnClientDisconnect(client);
                 // PiMP (W4.3): a proposal or group warp that depends on this player.
                 global::Server.System.ConsensusWarp.OnDisconnect(client);
+                // PiMP solo warp S1: the one left may now be alone.
+                global::Server.System.ConsensusWarp.UpdateSolo(client.PlayerName + " left");
                 if (client.Authenticated)
                 {
                     var msgData = ServerContext.ServerMessageFactory.CreateNewMessageData<PlayerConnectionLeaveMsgData>();

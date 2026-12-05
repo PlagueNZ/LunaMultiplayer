@@ -65,6 +65,9 @@ namespace LmpClient.Systems.Warp
         public bool WaitingSubspaceIdFromServer { get; set; }
         public bool SyncedToLastSubspace { get; set; }
 
+        /// <summary>PiMP solo warp S1: the player alone who leads the clock (from the server's Solo message), or null.</summary>
+        public string SoloPlayer { get; set; }
+
         /// <summary>PiMP (W4.1): the server's consensus warp clock, if any (WarpMode.Consensus).</summary>
         public volatile LmpCommon.Time.WarpClock WarpClock;
 
@@ -97,6 +100,7 @@ namespace LmpClient.Systems.Warp
             base.OnDisabled();
             while (_warpEvents.TryDequeue(out _)) { }
             WarpClock = null;
+            SoloPlayer = null;
             GameEvents.onTimeWarpRateChanged.Remove(WarpEvents.OnTimeWarpChanged);
             GameEvents.onLevelWasLoadedGUIReady.Remove(WarpEvents.OnSceneChanged);
             ClientSubspaceList.Clear();

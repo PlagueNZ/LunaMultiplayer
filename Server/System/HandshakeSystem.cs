@@ -41,6 +41,9 @@ namespace Server.System
 
                 HandshakeSystemSender.SendHandshakeReply(client, HandshakeReply.HandshookSuccessfully, "success");
 
+                // PiMP solo warp S1: a second game ends solo here, before it asks for the time (plan S0 finding 3).
+                ConsensusWarp.UpdateSolo(client.PlayerName + " joined");
+
                 var msgData = ServerContext.ServerMessageFactory.CreateNewMessageData<PlayerConnectionJoinMsgData>();
                 msgData.PlayerName = client.PlayerName;
                 MessageQueuer.RelayMessage<PlayerConnectionSrvMsg>(client, msgData);

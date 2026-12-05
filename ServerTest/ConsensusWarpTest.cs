@@ -60,5 +60,49 @@ namespace ServerTest
                 foreach (var kv in saved) WarpContext.Subspaces.TryAdd(kv.Key, kv.Value);
             }
         }
+
+        // PiMP solo warp S1 (plan 2026-12-05_Solo_warp.md, Jacob 5 Dec 2026): who leads the clock alone.
+        // Clients made without their constructor (it starts a send thread on a live connection).
+        private static Server.Client.ClientStructure FakeClient() =>
+            (Server.Client.ClientStructure)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(Server.Client.ClientStructure));
+
+        [TestMethod]
+        public void TestPickSolo()
+        {
+            var a = FakeClient();
+            var b = FakeClient();
+            Assert.AreSame(a, ConsensusWarp.PickSolo(new[] { a }, true, false), "one game, solo on: it leads");
+            Assert.IsNull(ConsensusWarp.PickSolo(new[] { a, b }, true, false), "a second game ends solo");
+            Assert.IsNull(ConsensusWarp.PickSolo(new Server.Client.ClientStructure[0], true, false), "nobody online");
+            Assert.IsNull(ConsensusWarp.PickSolo(new[] { a }, false, false), "ConsensusSoloWarp off");
+            Assert.IsNull(ConsensusWarp.PickSolo(new[] { a }, true, true), "a group warp runs: it finishes first");
+        }
+
+        [TestMethod]
+        public void TestSoloEnabledNeedsConsensusAndNotAskWhenAlone()
+        {
+            var s = WarpSettings.SettingsStore;
+            var saved = (s.WarpMode, s.ConsensusSoloWarp, s.ConsensusAskWhenAlone);
+            try
+            {
+                s.WarpMode = WarpMode.Consensus; s.ConsensusSoloWarp = true; s.ConsensusAskWhenAlone = false;
+                Assert.IsTrue(ConsensusWarp.SoloEnabled);
+                s.ConsensusAskWhenAlone = true;
+                Assert.IsFalse(ConsensusWarp.SoloEnabled, "ConsensusAskWhenAlone tests the popup alone: no solo");
+                s.ConsensusAskWhenAlone = false; s.ConsensusSoloWarp = false;
+                Assert.IsFalse(ConsensusWarp.SoloEnabled, "the switch off");
+                s.ConsensusSoloWarp = true; s.WarpMode = WarpMode.Subspace;
+                Assert.IsFalse(ConsensusWarp.SoloEnabled, "only under Consensus");
+            }
+            finally { (s.WarpMode, s.ConsensusSoloWarp, s.ConsensusAskWhenAlone) = saved; }
+        }
+
+        [TestMethod]
+        public void TestSoloMessageIsWarpType14()
+        {
+            var msg = new LmpCommon.Message.ServerMessageFactory().CreateNewMessageData<LmpCommon.Message.Data.Warp.WarpSoloMsgData>();
+            msg.Solo = true; msg.Player = "Plague";
+            Assert.AreEqual(14, (int)msg.WarpMessageType);
+        }
     }
 }

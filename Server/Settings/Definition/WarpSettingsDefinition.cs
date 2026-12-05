@@ -16,6 +16,9 @@ namespace Server.Settings.Definition
         [XmlComment(Value = "PiMP, WarpMode Consensus: ask a player who is alone too (shows the popup, for testing)")]
         public bool ConsensusAskWhenAlone { get; set; } = false;
 
+        [XmlComment(Value = "PiMP, WarpMode Consensus: a player alone leads the clock with KSP's own warp (solo warp); off when ConsensusAskWhenAlone is on")]
+        public bool ConsensusSoloWarp { get; set; } = false;
+
         [XmlComment(Value = "PiMP, WarpMode Consensus: the fastest group warp allowed, whatever the games can do (BetterTimeWarp goes to millions)")]
         public double ConsensusMaxRate { get; set; } = 100000;
     }

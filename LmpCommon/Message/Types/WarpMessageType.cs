@@ -19,6 +19,8 @@
         Report = 11,
         StopRequest = 12,
         // PiMP (W4.3, Jacob 26 Oct): the proposer sets the group warp's rate while it runs.
-        RateRequest = 13
+        RateRequest = 13,
+        // PiMP (solo warp S1, Jacob 5 Dec 2026): server -> client, who (if anyone) is alone and leads the clock.
+        Solo = 14
     }
 }

@@ -131,10 +131,15 @@ namespace Server.System
         public static void SendTo(ClientStructure client)
         {
             var c = _clock;
-            if (c == null || client == null) return;
-            var msg = ServerContext.ServerMessageFactory.CreateNewMessageData<WarpClockMsgData>();
-            msg.From(c);
-            MessageQueuer.SendToClient<WarpSrvMsg>(client, msg);
+            if (client == null) return;
+            if (c != null)
+            {
+                var msg = ServerContext.ServerMessageFactory.CreateNewMessageData<WarpClockMsgData>();
+                msg.From(c);
+                MessageQueuer.SendToClient<WarpSrvMsg>(client, msg);
+            }
+            // Solo warp S1: then who leads the clock (also with no clock yet).
+            SendSoloTo(client);
         }
 
         private static void Set(WarpClock c, string why)
@@ -163,6 +168,8 @@ namespace Server.System
                 Set(WarpClock.AtRest(c.SubspaceKey, now, offset), "landed at t=" + c.Target.ToString("F1", CultureInfo.InvariantCulture));
                 // W4.2: plugins that simulate (the bridge) send their end-of-warp states to everyone.
                 Plugin.LmpPluginHandler.FireOnConsensusWarpLanded(c.SubspaceKey, c.Target);
+                // Solo warp S1: a player left alone during the group warp leads from its landing.
+                UpdateSolo("a group warp landed");
             }
         }
 
