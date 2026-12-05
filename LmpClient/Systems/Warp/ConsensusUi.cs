@@ -66,7 +66,7 @@ namespace LmpClient.Systems.Warp
         }
 
         private bool _openRequest;
-        private static float _nextPlayerRate, _nextNotice;
+        private static float _nextPlayerRate, _nextNotice, _nextStop;
 
         private static void Notice(string text)
         {
@@ -96,18 +96,29 @@ namespace LmpClient.Systems.Warp
                 Notice("Only " + c.Proposer + " can change or stop this group warp");
                 return false;
             }
-            if (Time.realtimeSinceStartup < _nextPlayerRate) return false;
-            _nextPlayerRate = Time.realtimeSinceStartup + 0.25f;
+            // pimp.23 (5 Dec 2026): a stop is never throttled, and it also ends KSP's own warp-to. Before,
+            // every call took the 0.25 s slot below, even one asking for the rate already running. KSP's
+            // warp-to (used by MechJeb) calls setRate every frame, so it took each slot as it opened and
+            // Jacob's one-frame stop key was dropped: his group warp ran on until a scene change (5 Dec).
             if (idx <= 0)
             {
-                Send(NetworkMain.CliMsgFactory.CreateNewMessageData<WarpStopRequestMsgData>());
-                Notice("Stopping the group warp");
+                if (Time.realtimeSinceStartup >= _nextStop)
+                {
+                    _nextStop = Time.realtimeSinceStartup + 0.1f;
+                    try { TimeWarp.fetch.CancelAutoWarp(); } catch (Exception e) { LunaLog.LogError(LogPrefix + "Group warp: cancelling KSP's warp-to: " + e); }
+                    Send(NetworkMain.CliMsgFactory.CreateNewMessageData<WarpStopRequestMsgData>());
+                    LunaLog.Log(LogPrefix + "Group warp: stop asked.");
+                    Notice("Stopping the group warp");
+                }
                 return false;
             }
             var rates = c.Physics ? TimeWarp.fetch.physicsWarpRates : TimeWarp.fetch.warpRates;
             double r = rates[Math.Min(idx, rates.Length - 1)];
             if (!double.IsNaN(c.Limit) && r > c.Limit) { r = c.Limit; Notice("Group warp: the fastest everyone can use is " + F(c.Limit, "N0") + "x"); }
             if (Math.Abs(r - c.Rate) < 1e-6 * r) return false;
+            // Only a request actually sent takes the slot (pimp.23).
+            if (Time.realtimeSinceStartup < _nextPlayerRate) return false;
+            _nextPlayerRate = Time.realtimeSinceStartup + 0.25f;
             var msg = NetworkMain.CliMsgFactory.CreateNewMessageData<WarpRateRequestMsgData>();
             msg.Rate = r;
             Send(msg);
