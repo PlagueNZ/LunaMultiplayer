@@ -417,13 +417,16 @@ namespace LmpClient.Systems.Scenario
             if (finishedByGuid.Count == 0) return 0;
 
             // Rebuild CONTRACTS, swapping stale Active entries for their authoritative counterparts.
-            var contractNodes = contractsNode.GetNodes("CONTRACT");
+            // PiMP (12 Dec 2026): every child is put back (CONTRACT_FINISHED ones included), not only CONTRACT.
+            var contractNodes = new List<ConfigNode>();
+            foreach (ConfigNode child in contractsNode.nodes)
+                contractNodes.Add(child);
             contractsNode.ClearNodes();
             var migrated = 0;
             foreach (var contractNode in contractNodes)
             {
                 var guid = contractNode.GetValue("guid");
-                if (!string.IsNullOrEmpty(guid) && finishedByGuid.TryGetValue(guid, out var authoritative))
+                if (contractNode.name == "CONTRACT" && !string.IsNullOrEmpty(guid) && finishedByGuid.TryGetValue(guid, out var authoritative))
                 {
                     LunaLog.LogWarning($"[ShareContracts]: Replacing CONTRACTS entry for {guid} ({contractNode.GetValue("type") ?? "Unknown"}) " +
                                        $"with authoritative CONTRACTS_FINISHED node (state: {contractNode.GetValue("state")} → {authoritative.GetValue("state")}).");
@@ -481,10 +484,22 @@ namespace LmpClient.Systems.Scenario
             var sectionNode = scenarioNode.GetNode(sectionName);
             if (sectionNode == null) return;
 
-            var contractNodes = sectionNode.GetNodes("CONTRACT");
+            // PiMP (12 Dec 2026): walk every child, not only CONTRACT. KSP and the server keep finished contracts as
+            // CONTRACT_FINISHED children of CONTRACTS; taking GetNodes("CONTRACT") and then ClearNodes() dropped them
+            // all on every join, and the game's next whole-ContractSystem send then erased the server's archive
+            // (lmp-hardcore, Jacob, 12 Dec). Finished contracts get the same part/body checks; anything else is kept.
+            var children = new List<ConfigNode>();
+            foreach (ConfigNode child in sectionNode.nodes)
+                children.Add(child);
             sectionNode.ClearNodes();
-            foreach (var contractNode in contractNodes)
+            foreach (var contractNode in children)
             {
+                if (contractNode.name != "CONTRACT" && contractNode.name != "CONTRACT_FINISHED")
+                {
+                    sectionNode.AddNode(contractNode);
+                    continue;
+                }
+
                 var guid = contractNode.GetValue("guid");
                 var typeName = contractNode.GetValue("type") ?? "Unknown";
                 var isConfiguredContract = string.Equals(typeName, "ConfiguredContract", StringComparison.OrdinalIgnoreCase);

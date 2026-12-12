@@ -1,4 +1,4 @@
-using LunaConfigNode.CfgNode;
+﻿using LunaConfigNode.CfgNode;
 using Server.Log;
 using System;
 using System.Collections.Concurrent;
@@ -50,6 +50,13 @@ namespace Server.System.Scenario
                 var scenario = new ConfigNode(trimmed) { Name = scenarioModule };
                 lock (Semaphore.GetOrAdd(scenarioModule, new object()))
                 {
+                    // PiMP (12 Dec 2026): a whole ContractSystem from a game never erases finished contracts.
+                    if (scenarioModule == "ContractSystem" && ScenarioStoreSystem.CurrentScenarios.TryGetValue(scenarioModule, out var existing))
+                    {
+                        var kept = KeepFinishedContracts(existing, scenario);
+                        if (kept > 0)
+                            LunaLog.Warning($"[PiMP] ContractSystem from a game lacked {kept} finished contract(s) the server has; kept them");
+                    }
                     ScenarioStoreSystem.CurrentScenarios.AddOrUpdate(scenarioModule, scenario, (key, existingVal) => scenario);
                 }
             });
