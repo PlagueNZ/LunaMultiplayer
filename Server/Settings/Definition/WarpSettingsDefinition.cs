@@ -21,5 +21,8 @@ namespace Server.Settings.Definition
 
         [XmlComment(Value = "PiMP, WarpMode Consensus: the fastest group warp allowed, whatever the games can do (BetterTimeWarp goes to millions)")]
         public double ConsensusMaxRate { get; set; } = 100000;
+
+        [XmlComment(Value = "PiMP, WarpMode Consensus: player names (comma-separated) that always count as yes and never as a player for solo warp, e.g. an unattended Mission Control game; empty for none")]
+        public string ConsensusAutoYesPlayers { get; set; } = "";
     }
 }

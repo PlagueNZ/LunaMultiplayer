@@ -1,4 +1,4 @@
-using LmpCommon.Message.Data.Warp;
+﻿using LmpCommon.Message.Data.Warp;
 using LmpCommon.Time;
 using System;
 using System.Globalization;
@@ -58,7 +58,9 @@ namespace Server.System
         {
             lock (Gate)
             {
-                var clients = ClientRetriever.GetAuthenticatedClients();
+                // pimp.29: games on ConsensusAutoYesPlayers (Mission Control) don't count as players here.
+                var all = ClientRetriever.GetAuthenticatedClients();
+                var clients = RealPlayers(all, WarpSettings.SettingsStore.ConsensusAutoYesPlayers);
                 var pick = PickSolo(clients, SoloEnabled, WarpRunning);
                 if (ReferenceEquals(pick, _solo)) return;
                 if (_solo != null && pick == null)
@@ -76,7 +78,7 @@ namespace Server.System
                 if (pick != null) { _soloLastUt = double.NaN; _soloLastRate = 1; }   // kept when ending: a late final report ends its warp
                 LunaLog.Normal(pick != null
                     ? $"[PiMP] Solo warp on: {pick.PlayerName} is alone and leads the clock ({why})"
-                    : $"[PiMP] Solo warp off: {Describe(clients)} ({why})");
+                    : $"[PiMP] Solo warp off: {Describe(clients, all.Length - clients.Length)} ({why})");
                 MessageQueuer.SendToAllClients<WarpSrvMsg>(SoloMessage());
             }
         }
@@ -104,10 +106,10 @@ namespace Server.System
             return msg;
         }
 
-        private static string Describe(ClientStructure[] clients)
+        private static string Describe(ClientStructure[] clients, int autoYes)
         {
             if (!SoloEnabled) return "ConsensusSoloWarp off or ConsensusAskWhenAlone on";
-            if (clients.Length == 0) return "nobody online";
+            if (clients.Length == 0) return autoYes > 0 ? $"no player online besides {autoYes} auto-yes game(s)" : "nobody online";
             if (clients.Length > 1) return clients.Length + " players online";
             return "a group warp is running";
         }
@@ -161,7 +163,7 @@ namespace Server.System
                 latest.Time = offset;
                 var c = WarpClock.AtRest(latest.Id, now, offset);
                 if (late) Set(c, $"set to {client.PlayerName}'s final report after solo ended");
-                else _clock = c;
+                else { _clock = c; SendClockToWatchers(c, client); }
 
                 if (rate > 1 && !(_soloLastRate > 1))
                     LunaLog.Normal($"[PiMP] Solo warp: {client.PlayerName} warping at {rate:G6}x from t={F(r.Ut)}");

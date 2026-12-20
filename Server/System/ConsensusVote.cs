@@ -79,9 +79,12 @@ namespace Server.System
                 };
                 p.Yes[client] = Copy(msg.Report);
 
-                var others = ClientRetriever.GetAuthenticatedClients().Where(c => !ReferenceEquals(c, client)).ToList();
+                // pimp.29: games on ConsensusAutoYesPlayers (Mission Control) are not asked; they count as yes.
+                var online = ClientRetriever.GetAuthenticatedClients().Where(c => !ReferenceEquals(c, client)).ToList();
+                var others = online.Where(c => !IsAutoYes(c)).ToList();
+                var autoYes = online.Count - others.Count;
                 var askAlone = others.Count == 0 && WarpSettings.SettingsStore.ConsensusAskWhenAlone;
-                LunaLog.Normal($"[PiMP] Warp request {p.Id} from {client.PlayerName}: {Describe(p)}; asking {(askAlone ? "the proposer (ConsensusAskWhenAlone)" : others.Count + " other player(s)")}");
+                LunaLog.Normal($"[PiMP] Warp request {p.Id} from {client.PlayerName}: {Describe(p)}; asking {(askAlone ? "the proposer (ConsensusAskWhenAlone)" : others.Count + " other player(s)")}{(autoYes > 0 ? $"; {autoYes} auto-yes game(s) not asked (ConsensusAutoYesPlayers)" : "")}");
                 _proposal = p;
                 if (others.Count == 0 && !askAlone)
                 {

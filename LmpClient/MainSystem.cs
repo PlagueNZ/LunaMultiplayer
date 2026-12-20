@@ -517,8 +517,7 @@ namespace LmpClient
 
         private static void HandleCommandLineArgs()
         {
-            var valid = false;
-            var port = 8800;
+            var port = LmpCommandLine.DefaultPort;
 
             var commands = Environment.GetCommandLineArgs();
 
@@ -536,34 +535,15 @@ namespace LmpClient
                     CommonUtil.OutputLogFilePath = commands[logFileIndex];
                 }
 
-                var addressIndex = commands.IndexOf("-lmp") + 1;
-                if (addressIndex > 0 && commands.Length > addressIndex)
+                // PiMP (pimp.29): -lmp lmp://host[:port] and -lmpPassword; upstream's parser threw on any port.
+                if (LmpCommandLine.TryParseServer(commands, out var address, out port, out var password, out var error))
                 {
-                    var address = commands[addressIndex];
-                    if (address.Contains("lmp://"))
-                    {
-                        if (address.Substring("lmp://".Length).Contains(":")) //With port
-                        {
-                            address = address.Substring("lmp://".Length)
-                                .Substring(0, address.LastIndexOf(":", StringComparison.Ordinal));
-                            var portString = address.Substring(address.LastIndexOf(":", StringComparison.Ordinal) + 1);
-                            valid = int.TryParse(portString, out port);
-                        }
-                        else
-                        {
-                            address = address.Substring("lmp://".Length);
-                            valid = true;
-                        }
-                    }
-                    if (valid)
-                    {
-                        CommandLineServer = new ServerEntry { Address = address, Port = port };
-                        LunaLog.Log($"[LMP]: Connecting via command line to: {address}, port: {port}");
-                    }
-                    else
-                    {
-                        LunaLog.LogError($"[LMP]: Command line address is invalid: {address}, port: {port}");
-                    }
+                    CommandLineServer = new ServerEntry { Address = address, Port = port, Password = password ?? string.Empty };
+                    LunaLog.Log($"[LMP]: Connecting via command line to: {address}, port: {port}{(string.IsNullOrEmpty(password) ? "" : ", with a password")}");
+                }
+                else if (error != null)
+                {
+                    LunaLog.LogError($"[LMP]: Command line address is invalid: {error}");
                 }
             }
         }

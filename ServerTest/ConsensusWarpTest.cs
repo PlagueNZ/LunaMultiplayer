@@ -1,4 +1,4 @@
-using LmpCommon.Enums;
+﻿using LmpCommon.Enums;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using Server.Context;
 using Server.System;
@@ -76,6 +76,42 @@ namespace ServerTest
             Assert.IsNull(ConsensusWarp.PickSolo(new Server.Client.ClientStructure[0], true, false), "nobody online");
             Assert.IsNull(ConsensusWarp.PickSolo(new[] { a }, false, false), "ConsensusSoloWarp off");
             Assert.IsNull(ConsensusWarp.PickSolo(new[] { a }, true, true), "a group warp runs: it finishes first");
+        }
+
+        // pimp.29 (plan 2026-12-20_Mission_Control_PC.md, Jacob 20 Dec: option a): Mission Control counts as yes.
+        [TestMethod]
+        public void TestIsAutoYes()
+        {
+            Assert.IsTrue(ConsensusWarp.IsAutoYes("MissionControl", "MissionControl"));
+            Assert.IsTrue(ConsensusWarp.IsAutoYes("missioncontrol", " Other , MissionControl ;x"), "any case, spaces, commas or semicolons");
+            Assert.IsFalse(ConsensusWarp.IsAutoYes("Mission", "MissionControl"), "whole names only");
+            Assert.IsFalse(ConsensusWarp.IsAutoYes("Jacob", ""), "empty list: nobody");
+            Assert.IsFalse(ConsensusWarp.IsAutoYes(null, "MissionControl"));
+        }
+
+        [TestMethod]
+        public void TestSoloCountsOnlyRealPlayers()
+        {
+            var jacob = FakeClient(); jacob.PlayerName = "Jacob";
+            var mc = FakeClient(); mc.PlayerName = "MissionControl";
+            var terrence = FakeClient(); terrence.PlayerName = "Terrence";
+            const string list = "MissionControl";
+            Assert.AreSame(jacob, ConsensusWarp.PickSolo(ConsensusWarp.RealPlayers(new[] { jacob, mc }, list), true, false), "one player plus MC: the player leads");
+            Assert.IsNull(ConsensusWarp.PickSolo(ConsensusWarp.RealPlayers(new[] { mc }, list), true, false), "MC alone is not solo");
+            Assert.IsNull(ConsensusWarp.PickSolo(ConsensusWarp.RealPlayers(new[] { jacob, mc, terrence }, list), true, false), "two players plus MC: group warp");
+            Assert.IsNull(ConsensusWarp.PickSolo(ConsensusWarp.RealPlayers(new[] { jacob, mc }, ""), true, false), "no list: MC counts as a player, as before");
+        }
+
+        [TestMethod]
+        public void TestCommandLineServer()
+        {
+            Assert.IsTrue(LmpCommon.LmpCommandLine.TryParseServer(new[] { "KSP", "-lmp", "lmp://192.168.1.10:8802", "-lmpPassword", "pw" }, out var a, out var port, out var pw, out _));
+            Assert.AreEqual("192.168.1.10", a); Assert.AreEqual(8802, port); Assert.AreEqual("pw", pw);
+            Assert.IsTrue(LmpCommon.LmpCommandLine.TryParseServer(new[] { "-lmp", "lmp://pimp.example" }, out a, out port, out pw, out _));
+            Assert.AreEqual("pimp.example", a); Assert.AreEqual(8800, port, "no port: 8800"); Assert.IsNull(pw);
+            Assert.IsFalse(LmpCommon.LmpCommandLine.TryParseServer(new[] { "-lmp", "lmp://host:abc" }, out _, out _, out _, out var err)); Assert.IsNotNull(err);
+            Assert.IsFalse(LmpCommon.LmpCommandLine.TryParseServer(new[] { "-lmp", "host:8802" }, out _, out _, out _, out err)); Assert.IsNotNull(err);
+            Assert.IsFalse(LmpCommon.LmpCommandLine.TryParseServer(new[] { "KSP" }, out _, out _, out _, out err)); Assert.IsNull(err, "no -lmp: nothing to report");
         }
 
         [TestMethod]
