@@ -66,6 +66,10 @@ namespace LmpClient.Systems.Warp
         public bool WaitingSubspaceIdFromServer { get; set; }
         public bool SyncedToLastSubspace { get; set; }
 
+        /// <summary>PiMP (pimp.33): the join has put this game in a subspace we know the time of. Until then
+        /// GetSubspaceTime answers 0 and CurrentErrorSec means nothing.</summary>
+        public bool JoinedSubspace => SyncedToLastSubspace && CurrentSubspace >= 0 && Subspaces.ContainsKey(CurrentSubspace);
+
         /// <summary>PiMP solo warp S1: the player alone who leads the clock (from the server's Solo message), or null.</summary>
         public string SoloPlayer { get; set; }
 

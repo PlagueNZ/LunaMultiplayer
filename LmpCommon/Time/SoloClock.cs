@@ -17,8 +17,13 @@ namespace LmpCommon.Time
         /// <summary>The game starts leading once it is within this of the clock (or ahead of it).</summary>
         public const double LeadWithinS = 0.5;
 
-        /// <summary>Whether the game leads now. <paramref name="errorS"/>: its time minus the clock's, below 0 when behind.</summary>
-        public static bool Leads(bool leading, double errorS) => errorS > (leading ? -DropBehindS : -LeadWithinS);
+        /// <summary>
+        /// Whether the game leads now. <paramref name="errorS"/>: its time minus the clock's, below 0 when behind.
+        /// <paramref name="joined"/>: the join has put the game in a subspace. Before that the clock's time reads
+        /// as 0 and so does the game's, so the error means nothing: in pimp.32 the game led from there, set its
+        /// copy of the clock to 0 and stayed at 1 Jan 1951 (Jacob, 23 Dec 2026, 4 of 4 joins).
+        /// </summary>
+        public static bool Leads(bool leading, bool joined, double errorS) => joined && errorS > (leading ? -DropBehindS : -LeadWithinS);
 
         /// <summary>The server's clock once it has taken a report of <paramref name="ut"/> sent at <paramref name="nowTicks"/>.</summary>
         public static WarpClock AfterReport(int subspaceKey, long nowTicks, long startTicks, double ut)

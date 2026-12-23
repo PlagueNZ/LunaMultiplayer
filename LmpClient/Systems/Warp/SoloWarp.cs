@@ -20,6 +20,7 @@ namespace LmpClient.Systems.Warp
     ///     and KSP's rate every <see cref="ReportIntervalS"/> real seconds and at each rate change, which
     ///     the server's clock follows (S2, ConsensusWarp.HandleSoloReport); a report at 1x after a warp
     ///     ends it (the end-of-warp states follow);
+    ///   - it never leads before the join has put it in a subspace (pimp.33: WarpSystem.JoinedSubspace);
     ///   - a game that falls more than SoloClock.DropBehindS behind while it leads (a long scene load) stops
     ///     leading until LMP's sync has brought it up (pimp.32: before, nothing did, and the server ignored
     ///     its reports; 23 Dec 2026, 40 to 66 s behind until it left). The server does not send its clock to
@@ -78,7 +79,7 @@ namespace LmpClient.Systems.Warp
             if (!HighLogic.LoadedSceneIsGame || Planetarium.fetch == null || TimeWarp.fetch == null) return;
 
             var err = TimeSyncSystem.CurrentErrorSec;   // < 0: behind the server
-            if (!SoloClock.Leads(_leading, err))
+            if (!SoloClock.Leads(_leading, WarpSystem.Singleton.JoinedSubspace, err))
             {
                 if (_leading)
                 {

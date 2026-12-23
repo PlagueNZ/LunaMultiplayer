@@ -35,6 +35,37 @@ namespace LmpCommonTest
         }
 
         [TestMethod]
+        public void TestAJoinTakesTheServersTimeBeforeItLeads()
+        {
+            // As at Jacob's joins on 23 Dec with pimp.32: the server 867,706.886 s ahead, the game at 0. The
+            // subspace is picked half a second in; until then the clock's time reads as 0, like GetSubspaceTime.
+            const double ServerOffset = 867706.886;
+            var own = WarpClock.AtRest(0, Start, ServerOffset);
+            double ut = 0;
+            bool joined = false, leading = false;
+            for (var i = 1; i <= 500; i++)
+            {
+                var now = Start + 100 * S + i * S / 50;
+                ut += 0.02;
+                if (i == 25) { joined = true; ut = own.UniverseTime(now, Start); }   // OnSceneChanged
+                leading = SoloClock.Leads(leading, joined, ut - (joined ? own.UniverseTime(now, Start) : 0));
+                if (i < 25) Assert.IsFalse(leading, "led before the join at step " + i);
+                if (leading) own = SoloClock.AfterReport(0, now, Start, ut);
+            }
+            Assert.IsTrue(leading);
+            Assert.AreEqual(ServerOffset, own.Offset0, 0.01);
+            Assert.AreEqual(ServerOffset + 110, ut, 0.01);
+        }
+
+        [TestMethod]
+        public void TestAGameLeftAtZeroAfterTheJoinDoesNotLead()
+        {
+            // If setting the time fails at the join, LMP's clock sync has to be the one to bring the game up.
+            Assert.IsFalse(SoloClock.Leads(false, true, 0.04 - 867706.886));
+            Assert.IsFalse(SoloClock.Leads(true, true, 0.04 - 867706.886));
+        }
+
+        [TestMethod]
         public void TestASlowGameKeepsLeading()
         {
             // 0.6x of real time for ten minutes: each report takes the clock back a little; it never stops leading.
@@ -71,7 +102,7 @@ namespace LmpCommonTest
                 if (rate <= 0) continue;   // loading: the game runs nothing
 
                 var was = leading;
-                leading = SoloClock.Leads(leading, ut - own.UniverseTime(now, Start));
+                leading = SoloClock.Leads(leading, true, ut - own.UniverseTime(now, Start));
                 if (was && !leading) drops++;
                 if (!leading) { ut = own.UniverseTime(now, Start); continue; }
                 if (i % Steps != 0) continue;
