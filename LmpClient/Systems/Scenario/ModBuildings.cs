@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using UnityEngine;
 using Upgradeables;
 
 namespace LmpClient.Systems.Scenario
@@ -11,6 +12,9 @@ namespace LmpClient.Systems.Scenario
     /// (ResearchBodies' Observatory) was fully upgraded for free. Here every building this game has that the server
     /// does not list starts at level 0, found the way KSP does it (ScenarioUpgradeableFacilities.getInitialState).
     /// Listed buildings are never changed, and nothing is sent: the server adds a building at its first upgrade.
+    /// pimp.31: LMP loads scenarios at the main menu, where the Space Center's objects can be inactive, and
+    /// GetComponentInParent (what KSP uses, later, in the scene) skips inactive ones. pimp.30 therefore added nothing
+    /// (Jacob's KSP.log, 23 Dec 17:34). GetComponent does not skip them, so FindBuilding walks up with that.
     /// </summary>
     public static class ModBuildings
     {
@@ -24,12 +28,14 @@ namespace LmpClient.Systems.Scenario
             }
 
             var added = new List<string>();
+            var found = 0;
             foreach (var facility in facilities)
             {
                 // A launch site or a mod's facility may have no transform, or no building that can be upgraded.
                 if (facility == null || facility.facilityTransform == null) continue;
-                var building = facility.facilityTransform.GetComponentInParent<UpgradeableObject>();
+                var building = FindBuilding(facility.facilityTransform);
                 if (building == null) continue;
+                found++;
 
                 // KSP looks the building up by its id field, which it compiles from the same path when empty.
                 var path = HierarchyUtil.CompileID(building.transform, "SpaceCenter");
@@ -40,8 +46,22 @@ namespace LmpClient.Systems.Scenario
                 added.Add(id);
             }
 
-            if (added.Count > 0)
-                LunaLog.Log($"[LMP]: [PiMP] {added.Count} building(s) the server does not list start at their lowest level: {string.Join(", ", added.ToArray())}");
+            // Always logged: silence hid that pimp.30 found no building at all.
+            var summary = $"[LMP]: [PiMP] Space Center buildings: {found} found of {facilities.Length} facilities, {added.Count} not listed by the server";
+            if (found == 0)
+                LunaLog.LogWarning($"{summary}. Buildings that mods add may start fully upgraded.");
+            else
+                LunaLog.Log(added.Count == 0 ? summary : $"{summary}, set to their lowest level: {string.Join(", ", added.ToArray())}");
+        }
+
+        private static UpgradeableObject FindBuilding(Transform transform)
+        {
+            for (; transform != null; transform = transform.parent)
+            {
+                var building = transform.GetComponent<UpgradeableObject>();
+                if (building != null) return building;
+            }
+            return null;
         }
     }
 }
