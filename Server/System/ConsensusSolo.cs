@@ -10,6 +10,7 @@ using Server.Server;
 using Server.Settings.Structures;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 
 namespace Server.System
 {
@@ -36,6 +37,52 @@ namespace Server.System
         /// stops when a second game joins, and the report arrives after the server has ended solo).</summary>
         public const double SoloGraceS = 5;
         private static double _soloLastUt = double.NaN, _soloLastRate = 1;
+
+        // pimp.35 (Jacob, 24 Dec 2026): a jump the game's warp cannot explain is refused; the server's Principia cannot go back.
+        /// <summary>Game seconds a report may always be ahead of what the warp explains.</summary>
+        public const double SoloJumpSlackS = 3600;
+        /// <summary>Margin on rate x real time: late and bunched reports, rates changed between two reports.</summary>
+        public const double SoloJumpMargin = 3;
+        /// <summary>Real seconds of refused reports after which the game is disconnected. One odd report is only ignored.</summary>
+        public const double SoloJumpKickS = 5;
+        private static long _soloLastTicks, _soloRefusedSince;
+        private static double _soloMaxRate = 1;
+
+        /// <summary>
+        /// The furthest a report may move the clock past <paramref name="universeNow"/>, <paramref name="elapsedS"/> real seconds
+        /// after the last one taken. <paramref name="rate"/>: the fastest the game was or could be warping, held to the
+        /// server's cap unless it reports a faster warp itself.
+        /// </summary>
+        internal static double FurthestSoloUt(double universeNow, double elapsedS, double rate) =>
+            universeNow + SoloJumpSlackS + SoloJumpMargin * (Math.Max(0, elapsedS) + 1) * Math.Max(1, rate);
+
+        private static void ResetSoloReports()
+        {
+            _soloLastUt = double.NaN; _soloLastRate = 1; _soloMaxRate = 1;
+            _soloLastTicks = NowTicks; _soloRefusedSince = 0;
+        }
+
+        // True when the report was refused. Under Gate.
+        private static bool RefuseJump(ClientStructure client, WarpReport r, double rate, double u, long now, bool late)
+        {
+            if (!double.IsNaN(r.MaxRate)) _soloMaxRate = Math.Max(_soloMaxRate, Math.Min(r.MaxRate, Cap));
+            var elapsed = (now - _soloLastTicks) / (double)TimeSpan.TicksPerSecond;
+            var furthest = FurthestSoloUt(u, elapsed, Math.Max(_soloMaxRate, Math.Max(rate, _soloLastRate)));
+            if (r.Ut <= furthest) { _soloRefusedSince = 0; return false; }
+            var first = _soloRefusedSince == 0;
+            if (first) _soloRefusedSince = now;
+            if (first || late)
+                LunaLog.Warning($"[PiMP] Solo warp: report from {client.PlayerName} at t={F(r.Ut)} REFUSED: {F(r.Ut - u)} s ahead of the clock, its warp explains at most {F(furthest - u)} s");
+            // A last report has no next one to put it right: its game is where it says, ahead of everyone.
+            if (!late && (now - _soloRefusedSince) / (double)TimeSpan.TicksPerSecond < SoloJumpKickS) return true;
+            LunaLog.Warning($"[PiMP] Solo warp: disconnecting {client.PlayerName}: its game is {F(r.Ut - u)} s ahead of the universe and cannot go back");
+            _soloLastTicks = now; _soloRefusedSince = 0;
+            if (late) _soloEnded = null;
+            // Not under Gate: a disconnect calls the plugins (see FireLanded).
+            ThreadPool.QueueUserWorkItem(_ => MessageQueuer.SendConnectionEnd(client,
+                "Your game's clock jumped ahead further than its time warp can explain, so the server did not follow it. Join again to get the server's time."));
+            return true;
+        }
         private static ClientStructure _soloEnded;
         private static long _soloEndedTicks;
         private static DateTime _nextSoloLog, _nextIgnoredLog;
@@ -75,7 +122,7 @@ namespace Server.System
                     if (c != null) Set(c, "as solo warp left it");
                 }
                 _solo = pick;
-                if (pick != null) { _soloLastUt = double.NaN; _soloLastRate = 1; }   // kept when ending: a late final report ends its warp
+                if (pick != null) ResetSoloReports();   // kept when ending: a late final report ends its warp
                 LunaLog.Normal(pick != null
                     ? $"[PiMP] Solo warp on: {pick.PlayerName} is alone and leads the clock ({why})"
                     : $"[PiMP] Solo warp off: {Describe(clients, all.Length - clients.Length)} ({why})");
@@ -86,7 +133,7 @@ namespace Server.System
         /// <summary>Tests only: makes <paramref name="c"/> the solo game without a handshake.</summary>
         internal static void SetSoloForTest(ClientStructure c)
         {
-            lock (Gate) { _solo = c; _soloEnded = null; _soloLastUt = double.NaN; _soloLastRate = 1; }
+            lock (Gate) { _solo = c; _soloEnded = null; ResetSoloReports(); }
         }
 
         /// <summary>The current solo state to one game (after its warp clock).</summary>
@@ -119,7 +166,8 @@ namespace Server.System
         /// as solo (the caller does nothing more); false for every other report (group warp logic).
         /// The clock jumps to each report and runs at 1x between reports, so during the game's warp the
         /// server trails it by at most one report; at 1x a slow game is up to SoloBackS behind and is
-        /// followed back. Never behind the game's own previous report; never below another subspace.
+        /// followed back. Never behind the game's own previous report; never below another subspace; never
+        /// further ahead than the game's warp explains (RefuseJump).
         /// When the game's rate falls back to 1 its warp ended: the end-of-warp states follow (W3).
         /// </summary>
         public static bool HandleSoloReport(ClientStructure client, WarpReport r)
@@ -156,6 +204,7 @@ namespace Server.System
                     }
                     return true;
                 }
+                if (RefuseJump(client, r, rate, u, now, late)) return true;
                 var latest = WarpContext.LatestSubspace;
                 var offset = r.Ut - (now - StartTicks) / (double)TimeSpan.TicksPerSecond;
                 foreach (var kv in WarpContext.Subspaces)
@@ -179,6 +228,7 @@ namespace Server.System
                 }
                 _soloLastUt = r.Ut;
                 _soloLastRate = rate;
+                _soloLastTicks = now;
                 if (late) { _soloEnded = null; }
                 return true;
             }

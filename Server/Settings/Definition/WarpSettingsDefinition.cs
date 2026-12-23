@@ -13,6 +13,9 @@ namespace Server.Settings.Definition
         [XmlComment(Value = "PiMP, WarpMode Consensus: seconds a player has to answer a warp request; no answer counts as no")]
         public int ConsensusVoteTimeoutS { get; set; } = 30;
 
+        [XmlComment(Value = "PiMP, WarpMode Consensus: seconds a warp request waits for a player who is in a loading screen; after that the warp goes ahead without them and they arrive at the new time")]
+        public int ConsensusLoadingWaitS { get; set; } = 120;
+
         [XmlComment(Value = "PiMP, WarpMode Consensus: ask a player who is alone too (shows the popup, for testing)")]
         public bool ConsensusAskWhenAlone { get; set; } = false;
 

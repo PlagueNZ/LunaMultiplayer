@@ -2,7 +2,7 @@
 {
     public static class StatusTexts
     {
-        public static string Syncing = "Syncing";
+        public static string Syncing = LmpCommon.PlayerStatus.SyncingText;
         public static string InsideSafetyBubble = "Inside safety bubble";
         public static string Docked = "Docked above";
         public static string Escaping = "Escaping";

@@ -141,6 +141,37 @@ namespace ServerTest
             Assert.AreEqual(14, (int)msg.WarpMessageType);
         }
 
+        // pimp.35 (24 Dec 2026): a player in a loading screen is waited for, asked again once loaded, or left out.
+        [TestMethod]
+        public void TestLoadingPlayersAreWaitedFor()
+        {
+            const long limit = 1000, never = long.MaxValue;
+            Assert.AreEqual(ConsensusWarp.AskStep.StartWaiting, ConsensusWarp.NextStep(true, false, 10, 300, limit), "began to load after being asked");
+            Assert.AreEqual(ConsensusWarp.AskStep.StartWaiting, ConsensusWarp.NextStep(true, false, 300, 300, limit), "loading at the deadline is not a no");
+            Assert.AreEqual(ConsensusWarp.AskStep.Wait, ConsensusWarp.NextStep(true, true, 999, never, limit), "still loading");
+            Assert.AreEqual(ConsensusWarp.AskStep.LeaveOut, ConsensusWarp.NextStep(true, true, 1000, never, limit), "loading too long");
+            Assert.AreEqual(ConsensusWarp.AskStep.LeaveOut, ConsensusWarp.NextStep(true, false, 1001, 1200, limit), "loading again after the limit");
+            Assert.AreEqual(ConsensusWarp.AskStep.AskAgain, ConsensusWarp.NextStep(false, true, 500, never, limit), "loaded: the popup is new");
+            Assert.AreEqual(ConsensusWarp.AskStep.Wait, ConsensusWarp.NextStep(false, false, 299, 300, limit), "thinking");
+            Assert.AreEqual(ConsensusWarp.AskStep.NoAnswer, ConsensusWarp.NextStep(false, false, 300, 300, limit), "no answer is still a no");
+            var s = new LmpCommon.PlayerStatus();
+            Assert.IsFalse(s.IsLoading, "no status yet");
+            s.StatusText = "Syncing"; Assert.IsTrue(s.IsLoading);
+            s.StatusText = "Loading"; Assert.IsTrue(s.IsLoading);
+            s.StatusText = "Orbiting Earth"; Assert.IsFalse(s.IsLoading);
+        }
+
+        // pimp.35: how far a solo game's report may move the clock.
+        [TestMethod]
+        public void TestSoloJumpLimit()
+        {
+            const double year = 365.25 * 86400;
+            Assert.IsTrue(ConsensusWarp.FurthestSoloUt(0, 1, 100000) > 200000, "100,000x with a report a second late is taken");
+            Assert.IsTrue(ConsensusWarp.FurthestSoloUt(0, 1, 100000) < year, "a year in a second is not");
+            Assert.IsTrue(ConsensusWarp.FurthestSoloUt(0, 60, 1) < 86400, "nor a day in a minute at 1x");
+            Assert.IsTrue(ConsensusWarp.FurthestSoloUt(0, 1, 10e6) > 10e6, "a faster warp the game reports itself is taken");
+        }
+
         // Solo warp S2 (5 Dec 2026): the clock follows the solo game's reports.
         [TestMethod]
         public void TestSoloReportsMoveTheClock()
@@ -178,6 +209,11 @@ namespace ServerTest
                 ConsensusWarp.HandleSoloReport(a, R(u2 - 10, 1));
                 Assert.IsTrue(WarpContext.UniverseTime >= u2 - 0.1, "10 s behind: the game catches up first, the clock stays");
                 Assert.IsFalse(ConsensusWarp.Clock.IsWarping, "the solo clock is never a group warp");
+                var u3 = WarpContext.UniverseTime;
+                Assert.IsTrue(ConsensusWarp.HandleSoloReport(a, R(u3 + 3e8, 1)));
+                Assert.AreEqual(u3, WarpContext.UniverseTime, 0.5, "a jump of ten years is refused");
+                Assert.IsTrue(ConsensusWarp.HandleSoloReport(a, R(u3 + 5000, 1000)));
+                Assert.AreEqual(u3 + 5000, WarpContext.UniverseTime, 0.5, "one odd report: the next good one is taken");
             }
             finally
             {

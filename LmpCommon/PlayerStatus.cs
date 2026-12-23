@@ -2,6 +2,14 @@
 {
     public class PlayerStatus
     {
+        /// <summary>StatusText of a game that is joining (LMP's own text).</summary>
+        public const string SyncingText = "Syncing";
+        /// <summary>PiMP (pimp.35): StatusText of a game that is changing scene, sent as the change starts.</summary>
+        public const string LoadingText = "Loading";
+
+        /// <summary>PiMP (pimp.35): this game is behind a loading screen, so its player cannot answer anything.</summary>
+        public bool IsLoading => StatusText == SyncingText || StatusText == LoadingText;
+
         public string PlayerName { get; set; }
 
         private string _statusText;

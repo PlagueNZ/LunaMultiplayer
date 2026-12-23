@@ -18,6 +18,8 @@ namespace Server.System
     ///   - a request is "until I stop", "to a time" or "for a duration", rails or physics;
     ///   - every other player gets the popup; only an explicit yes counts: a no, no answer within
     ///     ConsensusVoteTimeoutS, or a game that cannot take part (with its reason) means no warp;
+    ///   - a player in a loading screen is waited for, up to ConsensusLoadingWaitS (Jacob, 24 Dec 2026): asked again
+    ///     once loaded (the scene change closed their popup), or left out and the warp goes ahead without them;
     ///   - the warp runs at the lowest rate every game can use (or the proposer's, if lower);
     ///   - only the proposer or an alarm stops it: the earliest alarm any game reports is the target;
     ///   - a player alone warps at once, unless ConsensusAskWhenAlone (testing) shows them the popup.
@@ -38,9 +40,12 @@ namespace Server.System
             public bool Physics;
             public double RequestedRate;
             public double TargetUt;
-            public long DeadlineTicks;
+            public long LoadingLimitTicks;
             public readonly Dictionary<ClientStructure, WarpReport> Yes = new Dictionary<ClientStructure, WarpReport>();
             public readonly HashSet<ClientStructure> Asked = new HashSet<ClientStructure>();
+            /// <summary>When each asked player's answer is due; long.MaxValue while they load.</summary>
+            public readonly Dictionary<ClientStructure, long> Due = new Dictionary<ClientStructure, long>();
+            public readonly List<string> LeftOut = new List<string>();
         }
 
         private static Proposal _proposal;
@@ -94,26 +99,43 @@ namespace Server.System
                 if (askAlone) { p.Yes.Remove(client); p.Asked.Add(client); }
                 foreach (var c in others) p.Asked.Add(c);
 
-                var timeout = Math.Max(5, WarpSettings.SettingsStore.ConsensusVoteTimeoutS);
-                p.DeadlineTicks = NowTicks + TimeSpan.FromSeconds(timeout).Ticks;
-                var alarm = EarliestAlarm(p.Yes, u, out var alarmName);
+                p.LoadingLimitTicks = NowTicks + TimeSpan.FromSeconds(Math.Max(0, WarpSettings.SettingsStore.ConsensusLoadingWaitS)).Ticks;
                 foreach (var c in p.Asked)
                 {
-                    var ask = ServerContext.ServerMessageFactory.CreateNewMessageData<WarpAskMsgData>();
-                    ask.ProposalId = p.Id;
-                    ask.Proposer = client.PlayerName;
-                    ask.Mode = p.Mode;
-                    ask.TargetUt = p.TargetUt;
-                    ask.Physics = p.Physics;
-                    ask.RequestedRate = p.RequestedRate;
-                    ask.TimeoutS = timeout;
-                    ask.AlarmUt = alarm;
-                    ask.AlarmName = alarmName;
-                    MessageQueuer.SendToClient<WarpSrvMsg>(c, ask);
+                    if (IsLoading(c)) WaitForLoading(p, c);
+                    else SendAsk(p, c);
                 }
                 _voteTimer?.Dispose();
                 _voteTimer = new Timer(_ => CheckDeadline(), null, 500, 500);
             }
+        }
+
+        private static bool IsLoading(ClientStructure c) => c.PlayerStatus != null && c.PlayerStatus.IsLoading;
+
+        private static void WaitForLoading(Proposal p, ClientStructure c)
+        {
+            p.Due[c] = long.MaxValue;
+            var left = Math.Max(0, (p.LoadingLimitTicks - NowTicks) / (double)TimeSpan.TicksPerSecond);
+            LunaLog.Normal($"[PiMP] Warp request {p.Id}: {c.PlayerName} is loading; waiting up to {left:F0} s");
+            // To those with no popup open: a result closes the popup of its request.
+            Result(p.Yes.Keys.ToList(), p.Id, false, $"Waiting for {c.PlayerName}, who is loading (up to {left:F0} s).");
+        }
+
+        private static void SendAsk(Proposal p, ClientStructure c)
+        {
+            var timeout = Math.Max(5, WarpSettings.SettingsStore.ConsensusVoteTimeoutS);
+            p.Due[c] = NowTicks + TimeSpan.FromSeconds(timeout).Ticks;
+            var ask = ServerContext.ServerMessageFactory.CreateNewMessageData<WarpAskMsgData>();
+            ask.ProposalId = p.Id;
+            ask.Proposer = p.Proposer.PlayerName;
+            ask.Mode = p.Mode;
+            ask.TargetUt = p.TargetUt;
+            ask.Physics = p.Physics;
+            ask.RequestedRate = p.RequestedRate;
+            ask.TimeoutS = timeout;
+            ask.AlarmUt = EarliestAlarm(p.Yes, UniverseNow, out var alarmName);
+            ask.AlarmName = alarmName;
+            MessageQueuer.SendToClient<WarpSrvMsg>(c, ask);
         }
 
         public static void HandleVote(ClientStructure client, WarpVoteMsgData msg)
@@ -252,7 +274,8 @@ namespace Server.System
             Reports.Clear();
             foreach (var kv in p.Yes) Reports[kv.Key] = kv.Value;
             var text = $"Group warp {rate:N0}x asked by {p.Proposer.PlayerName}, up to {limit:N0}x" +
-                       (limit < Cap ? $" (limited by {limitedBy})" : " (the server's limit)") + why + ".";
+                       (limit < Cap ? $" (limited by {limitedBy})" : " (the server's limit)") + why +
+                       (p.LeftOut.Count > 0 ? $"; without {string.Join(", ", p.LeftOut)}, still loading" : "") + ".";
             LunaLog.Normal($"[PiMP] Warp request {p.Id}: {text}");
             Result(Everyone(), p.Id, true, text);
         }
@@ -270,9 +293,39 @@ namespace Server.System
             {
                 var p = _proposal;
                 if (p == null) { _voteTimer?.Dispose(); _voteTimer = null; return; }
-                if (NowTicks < p.DeadlineTicks) return;
-                Fail(p, string.Join(", ", p.Asked.Select(c => c.PlayerName)) + " did not answer.");
+                var now = NowTicks;
+                var late = new List<string>();
+                foreach (var c in p.Asked.ToList())
+                {
+                    var due = p.Due[c];
+                    switch (NextStep(IsLoading(c), due == long.MaxValue, now, due, p.LoadingLimitTicks))
+                    {
+                        case AskStep.StartWaiting: WaitForLoading(p, c); break;
+                        case AskStep.AskAgain:
+                            LunaLog.Normal($"[PiMP] Warp request {p.Id}: {c.PlayerName} has loaded; asking");
+                            SendAsk(p, c);
+                            break;
+                        case AskStep.LeaveOut:
+                            p.Asked.Remove(c);
+                            p.LeftOut.Add(c.PlayerName);
+                            LunaLog.Normal($"[PiMP] Warp request {p.Id}: {c.PlayerName} is still loading; going ahead without them");
+                            break;
+                        case AskStep.NoAnswer: late.Add(c.PlayerName); break;
+                    }
+                }
+                if (late.Count > 0) Fail(p, string.Join(", ", late) + " did not answer.");
+                else if (p.Asked.Count == 0) Decide(p);
             }
+        }
+
+        internal enum AskStep { Wait, StartWaiting, AskAgain, LeaveOut, NoAnswer }
+
+        /// <summary>What to do about an asked player who has not answered. No side effects.</summary>
+        internal static AskStep NextStep(bool loading, bool wasLoading, long now, long due, long loadingLimit)
+        {
+            if (loading) return now >= loadingLimit ? AskStep.LeaveOut : wasLoading ? AskStep.Wait : AskStep.StartWaiting;
+            if (wasLoading) return AskStep.AskAgain;
+            return now >= due ? AskStep.NoAnswer : AskStep.Wait;
         }
 
         private static void ClearProposal()

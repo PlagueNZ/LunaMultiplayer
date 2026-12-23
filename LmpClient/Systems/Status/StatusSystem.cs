@@ -44,12 +44,24 @@ namespace LmpClient.Systems.Status
             MessageSender.SendOwnStatus();
 
             SetupRoutine(new RoutineDefinition(1000, RoutineExecution.Update, CheckPlayerStatus));
+            GameEvents.onGameSceneLoadRequested.Add(OnSceneLoad);
         }
 
         protected override void OnDisabled()
         {
             base.OnDisabled();
+            GameEvents.onGameSceneLoadRequested.Remove(OnSceneLoad);
             PlayerStatusList.Clear();
+        }
+
+        // PiMP (pimp.35, Jacob 24 Dec 2026): say so before a loading screen freezes the game, so that a group warp request
+        // waits for this player instead of counting no answer as no. CheckPlayerStatus sends the real status once loaded.
+        private void OnSceneLoad(GameScenes scene)
+        {
+            if (!Enabled || scene < GameScenes.SPACECENTER || scene > GameScenes.TRACKSTATION) return;
+            MyPlayerStatus.VesselText = LastPlayerStatus.VesselText = string.Empty;
+            MyPlayerStatus.StatusText = LastPlayerStatus.StatusText = PlayerStatus.LoadingText;
+            MessageSender.SendOwnStatus();
         }
 
         #endregion
