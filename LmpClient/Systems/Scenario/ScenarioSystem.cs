@@ -250,6 +250,19 @@ namespace LmpClient.Systems.Scenario
                     }
                 }
 
+                if (scenarioEntry.ScenarioModule == "ScenarioUpgradeableFacilities" && HighLogic.CurrentGame.Mode == Game.Modes.CAREER)
+                {
+                    // PiMP (pimp.30): KSP gives a building missing from this list its highest level (ModBuildings.cs).
+                    try
+                    {
+                        ModBuildings.AddMissing(scenarioEntry.ScenarioNode);
+                    }
+                    catch (Exception e)
+                    {
+                        LunaLog.LogError($"[LMP]: [PiMP] Could not add missing buildings to ScenarioUpgradeableFacilities: {e}. The scenario will be loaded as-is.");
+                    }
+                }
+
                 if (scenarioEntry.ScenarioModule == "ContractSystem")
                 {
                     try

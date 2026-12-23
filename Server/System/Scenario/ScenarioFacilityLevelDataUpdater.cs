@@ -1,3 +1,5 @@
+using Server.Log;
+using System;
 using System.Globalization;
 using System.Threading.Tasks;
 
@@ -12,12 +14,23 @@ namespace Server.System.Scenario
         {
             _ = Task.Run(() =>
             {
-                lock (Semaphore.GetOrAdd("ScenarioUpgradeableFacilities", new object()))
+                try
                 {
-                    if (!ScenarioStoreSystem.CurrentScenarios.TryGetValue("ScenarioUpgradeableFacilities", out var scenario)) return;
+                    lock (Semaphore.GetOrAdd("ScenarioUpgradeableFacilities", new object()))
+                    {
+                        if (!ScenarioStoreSystem.CurrentScenarios.TryGetValue("ScenarioUpgradeableFacilities", out var scenario)) return;
 
-                    var facilityNode = scenario.GetNode(facilityId).Value;
-                    facilityNode?.UpdateValue("lvl", level.ToString(CultureInfo.InvariantCulture));
+                        // PiMP (pimp.30): a building that a mod adds gets its own entry (ScenarioBuildingEntry.cs).
+                        var result = ScenarioBuildingEntry.Set(scenario, facilityId, "lvl", level.ToString(CultureInfo.InvariantCulture));
+                        if (result == ScenarioBuildingEntry.Result.Created)
+                            LunaLog.Normal($"[PiMP] ScenarioUpgradeableFacilities: added building {facilityId}, lvl = {level}");
+                        else if (result == ScenarioBuildingEntry.Result.Refused)
+                            LunaLog.Warning("[PiMP] ScenarioUpgradeableFacilities: a game sent a building without a usable name; not saved");
+                    }
+                }
+                catch (Exception e)
+                {
+                    LunaLog.Error($"Error updating ScenarioUpgradeableFacilities for {facilityId}: {e}");
                 }
             });
         }
