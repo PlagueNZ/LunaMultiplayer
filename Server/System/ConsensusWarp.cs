@@ -167,11 +167,16 @@ namespace Server.System
                 StopTimer();
                 Set(WarpClock.AtRest(c.SubspaceKey, now, offset), "landed at t=" + c.Target.ToString("F1", CultureInfo.InvariantCulture));
                 // W4.2: plugins that simulate (the bridge) send their end-of-warp states to everyone.
-                Plugin.LmpPluginHandler.FireOnConsensusWarpLanded(c.SubspaceKey, c.Target);
+                FireLanded(c.SubspaceKey, c.Target);
                 // Solo warp S1: a player left alone during the group warp leads from its landing.
                 UpdateSolo("a group warp landed");
             }
         }
+
+        // On its own thread, not under Gate: the hook takes the plugin list's lock, and a plugin callback that holds
+        // that lock may disconnect a player, which needs Gate (OnDisconnect, UpdateSolo). Both ways round, the server hangs.
+        private static void FireLanded(int subspaceId, double ut) =>
+            ThreadPool.QueueUserWorkItem(_ => Plugin.LmpPluginHandler.FireOnConsensusWarpLanded(subspaceId, ut));
 
         private static void StopTimer()
         {

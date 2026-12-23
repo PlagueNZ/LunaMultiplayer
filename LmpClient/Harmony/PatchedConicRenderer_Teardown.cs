@@ -26,7 +26,18 @@ namespace LmpClient.Harmony
     [HarmonyPatch("OnDestroy")]
     public class PatchedConicRenderer_OnDestroy
     {
+        // KSP also destroys the renderer when the player switches vessel: then the guard ends with this call.
         [HarmonyPrefix]
-        private static void PrefixOnDestroy(PatchedConicRenderer __instance) => NodeTeardown.Begin(__instance);
+        private static void PrefixOnDestroy(PatchedConicRenderer __instance, out bool __state)
+        {
+            __state = !NodeTeardown.Active;
+            NodeTeardown.Begin(__instance);
+        }
+
+        [HarmonyFinalizer]
+        private static void FinalizerOnDestroy(bool __state)
+        {
+            if (__state) NodeTeardown.End();
+        }
     }
 }

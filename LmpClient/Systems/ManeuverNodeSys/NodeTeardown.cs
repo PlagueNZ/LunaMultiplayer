@@ -50,6 +50,12 @@ namespace LmpClient.Systems.ManeuverNodeSys
             }
         }
 
+        public static void End()
+        {
+            _startedAt = -1000f;
+            Plans.Clear();
+        }
+
         /// <summary>The plan copied for this vessel during the current teardown, or null.</summary>
         public static ConfigNode PlanFor(Vessel vessel)
         {

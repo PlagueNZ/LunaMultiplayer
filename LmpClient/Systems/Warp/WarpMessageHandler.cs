@@ -97,10 +97,8 @@ namespace LmpClient.Systems.Warp
                     break;
                 case WarpMessageType.Clock:
                     {
-                        // PiMP (W4.1): the consensus warp clock. Stored and logged; games follow it from W4.2.
-                        var clock = ((WarpClockMsgData)msgData).ToClock();
-                        System.WarpClock = clock;
-                        LunaLog.Log($"[LMP][PiMP] Warp clock: {clock}");
+                        // PiMP (W4.1): the consensus warp clock, which ConsensusFollower follows.
+                        System.SetServerClock(((WarpClockMsgData)msgData).ToClock());
                     }
                     break;
                 case WarpMessageType.Solo:

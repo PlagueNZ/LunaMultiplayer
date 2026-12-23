@@ -5,6 +5,7 @@ using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.ShareContracts;
 using LmpClient.Utilities;
 using LmpCommon;
+using LmpCommon.Enums;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -56,11 +57,20 @@ namespace LmpClient.Systems.Scenario
 
             //Run it every 30 seconds
             SetupRoutine(new RoutineDefinition(30000, RoutineExecution.Update, SendScenarioModules));
+            GameEvents.onGameSceneLoadRequested.Add(SendBeforeMainMenu);
+        }
+
+        // PiMP: the last send of a session. KSP runs an event's handlers last added first, so this runs before
+        // ScenarioRunner destroys the modules, and the connection stays up until the main menu has loaded.
+        private void SendBeforeMainMenu(GameScenes scene)
+        {
+            if (scene == GameScenes.MAINMENU && MainSystem.NetworkState >= ClientState.Running) SendScenarioModules();
         }
 
         protected override void OnDisabled()
         {
             base.OnDisabled();
+            GameEvents.onGameSceneLoadRequested.Remove(SendBeforeMainMenu);
             ScenarioSyncDiagnostics.SessionEnded();
             CheckData.Clear();
             ScenarioQueue = new ConcurrentQueue<ScenarioEntry>();
@@ -606,9 +616,10 @@ namespace LmpClient.Systems.Scenario
         /// </summary>
         private static string FindMissingPartName(ConfigNode node)
         {
+            var otherModsParam = IsOtherModsParam(node);
             foreach (ConfigNode.Value v in node.values)
             {
-                if (v.name == "part" && PartLoader.getPartInfoByName(v.value) == null)
+                if (v.name == "part" && !otherModsParam && PartLoader.getPartInfoByName(v.value) == null)
                     return v.value;
             }
             foreach (ConfigNode childNode in node.nodes)
@@ -639,31 +650,34 @@ namespace LmpClient.Systems.Scenario
             };
 
         /// <summary>
-        /// ConfigNode value keys found exclusively (or almost exclusively) in CC contract
-        /// parameters that also require a body-target key (<see cref="BodyIndexKeys"/>).
-        /// If a CC PARAM node contains any of these keys but none of the body-target keys,
-        /// the node is missing a required field that CC's <c>ConfigNodeUtil.ParseValue</c>
-        /// would throw <see cref="System.ArgumentException"/> for when loading.
-        ///
-        /// Examples: <c>SCANsatCoverage</c> requires both <c>coverage</c>/<c>scanType</c>
-        /// AND <c>targetBody</c>; if <c>targetBody</c> was never saved (malformed server data),
-        /// CC shows an in-game popup and the contract cannot be displayed.
+        /// PiMP: Contract Configurator's conditions that cannot load without a body (no default in their OnParameterLoad).
+        /// Its others (ReachState, Orbit, CollectScience) mean "any body" without one, and other mods' have their own rules.
         /// </summary>
-        private static readonly System.Collections.Generic.HashSet<string> BodyContextKeys =
-            new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase)
-            {
-                // SCANsat integration parameters
-                "coverage", "scanType", "scanMode",
-                // CC science / biome / situation parameters
-                "experiment", "biome", "situation",
-                // CC orbital / altitude parameters
-                "orbitType", "minOrbit", "maxOrbit",
-                "minAltitude", "maxAltitude",
-                "minPeriapsis", "maxPeriapsis",
-                "minApoapsis", "maxApoapsis",
-                "minEccentricity", "maxEccentricity",
-                "minInclination", "maxInclination",
-            };
+        private static readonly System.Collections.Generic.HashSet<string> BodyRequiredParams =
+            new System.Collections.Generic.HashSet<string> { "SCANsatCoverage", "PerformOrbitalSurvey", "PlantFlagCustom", "VesselHasVisited" };
+
+        internal static bool LacksRequiredBody(ConfigNode param)
+        {
+            if (!BodyRequiredParams.Contains(param.GetValue("name") ?? "")) return false;
+            foreach (ConfigNode.Value v in param.values)
+                if (BodyIndexKeys.Contains(v.name)) return false;
+            return true;
+        }
+
+        private static System.Collections.Generic.HashSet<string> _otherModsParams;
+
+        /// <summary>PiMP: a condition from neither KSP nor Contract Configurator; what its fields mean is its own business.</summary>
+        private static bool IsOtherModsParam(ConfigNode node)
+        {
+            if (node.name != "PARAM") return false;
+            if (_otherModsParams == null)
+                _otherModsParams = new System.Collections.Generic.HashSet<string>(AssemblyLoader.loadedAssemblies
+                    .Where(a => a.assembly != typeof(Contracts.ContractParameter).Assembly && a.assembly.GetName().Name != "ContractConfigurator")
+                    .SelectMany(a => a.assembly.GetLoadableTypes())
+                    .Where(t => t.IsSubclassOf(typeof(Contracts.ContractParameter)))
+                    .Select(t => t.Name));
+            return _otherModsParams.Contains(node.GetValue("name") ?? "");
+        }
 
         /// <summary>
         /// Recursively searches a contract ConfigNode for any value whose key is a recognised
@@ -688,6 +702,7 @@ namespace LmpClient.Systems.Scenario
             if (FlightGlobals.Bodies == null || FlightGlobals.Bodies.Count == 0)
                 return null;
 
+            var namesOnly = isConfiguredContract && !IsOtherModsParam(node);
             foreach (ConfigNode.Value v in node.values)
             {
                 if (!BodyIndexKeys.Contains(v.name)) continue;
@@ -699,7 +714,7 @@ namespace LmpClient.Systems.Scenario
                         return $"body index #{idx} (key '{v.name}') out of range";
                     // CC contracts always store body names; any in-range integer is also invalid
                     // because ParseCelestialBodyValue only accepts names, not numeric strings.
-                    if (isConfiguredContract)
+                    if (namesOnly)
                         return $"body index #{idx} (key '{v.name}') — CC contract expects a body name, not an integer";
                 }
                 else if (double.TryParse(v.value,
@@ -713,7 +728,7 @@ namespace LmpClient.Systems.Scenario
                     idx = (int)dbl;
                     if (idx >= FlightGlobals.Bodies.Count)
                         return $"body index #{idx} (key '{v.name}', stored as float) out of range";
-                    if (isConfiguredContract)
+                    if (namesOnly)
                         return $"body index #{idx} (key '{v.name}', stored as float) — CC contract expects a body name, not an integer";
                 }
             }
@@ -749,15 +764,7 @@ namespace LmpClient.Systems.Scenario
             {
                 if (!string.Equals(child.name, "PARAM", StringComparison.OrdinalIgnoreCase)) continue;
 
-                var hasBodyContextKey = false;
-                var hasBodyKey = false;
-                foreach (ConfigNode.Value v in child.values)
-                {
-                    if (BodyContextKeys.Contains(v.name)) hasBodyContextKey = true;
-                    if (BodyIndexKeys.Contains(v.name)) hasBodyKey = true;
-                }
-
-                if (hasBodyContextKey && !hasBodyKey)
+                if (LacksRequiredBody(child))
                 {
                     var paramName = child.GetValue("name") ?? "unknown";
                     return $"CC PARAM '{paramName}' has body-context field but is missing a required body target (targetBody/body)";

@@ -14,8 +14,8 @@ using System.Runtime.InteropServices;
 [assembly: ComVisible(false)]
 [assembly: Guid("fa6e9184-e243-49cc-94fa-ac557493b900")]
 
-[assembly: AssemblyVersion("0.31.0.33")]
-[assembly: AssemblyFileVersion("0.31.0.20")]
-[assembly: AssemblyInformationalVersion("0.31.0-pimp.33")]
+[assembly: AssemblyVersion("0.31.0.34")]
+[assembly: AssemblyFileVersion("0.31.0.34")]
+[assembly: AssemblyInformationalVersion("0.31.0-pimp.34")]
 
 [assembly: InternalsVisibleTo("ServerTest")]

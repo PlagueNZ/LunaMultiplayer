@@ -80,6 +80,8 @@ namespace LmpClient.Systems.Warp
 
         private static bool Connected => MainSystem.NetworkState >= ClientState.Connected;
 
+        private static bool PhysicsWarp => TimeWarp.WarpMode == TimeWarp.Modes.LOW && TimeWarp.CurrentRateIndex > 0;
+
         private static bool LmpWouldSync
         {
             get
@@ -152,7 +154,7 @@ namespace LmpClient.Systems.Warp
                 // W4.3: a group warp is landing; the follower brings this game to its target, never past it.
                 if (ConsensusFollower.Landing)
                 {
-                    Time.timeScale = 1f;
+                    Time.timeScale = PhysicsWarp ? TimeWarp.CurrentRate : 1f;
                     EndHold(null);
                     return false;
                 }
@@ -168,6 +170,14 @@ namespace LmpClient.Systems.Warp
                 if (!LmpWouldSync) { EndHold(null); return true; }
 
                 var errorS = TimeSyncSystem.CurrentErrorSec;   // < 0: behind the server
+                // KSP runs physics warp through Time.timeScale and sets it only when the rate changes, so the values
+                // below (and LMP's) would put the game back to 1x. Skew around the warp's own rate instead, and no jumps.
+                if (ConsensusFollower.Active && PhysicsWarp)
+                {
+                    Time.timeScale = TimeWarp.CurrentRate * Mathf.Clamp((float)Math.Pow(2, -errorS), SlowDownRate, CatchUpRate);
+                    EndHold(errorS);
+                    return false;
+                }
                 var limit = _holding ? ReleaseBelowS : LmpJumpLimitS;
                 if (Math.Abs(errorS) <= limit) { EndHold(errorS); return true; }
                 if (_holding && errorS < 0 && -errorS <= LmpJumpLimitS)

@@ -53,9 +53,18 @@ namespace Server.System.Scenario
                     // PiMP (12 Dec 2026): a whole ContractSystem from a game never erases finished contracts.
                     if (scenarioModule == "ContractSystem" && ScenarioStoreSystem.CurrentScenarios.TryGetValue(scenarioModule, out var existing))
                     {
-                        var kept = KeepFinishedContracts(existing, scenario);
-                        if (kept > 0)
-                            LunaLog.Warning($"[PiMP] ContractSystem from a game lacked {kept} finished contract(s) the server has; kept them");
+                        try
+                        {
+                            var kept = KeepFinishedContracts(existing, scenario);
+                            if (kept > 0)
+                                LunaLog.Warning($"[PiMP] ContractSystem from a game lacked {kept} finished contract(s) the server has; kept them");
+                        }
+                        catch (Exception e)
+                        {
+                            // Nobody awaits this task: without this the game's update is dropped with no trace.
+                            LunaLog.Error($"[PiMP] ContractSystem from a game not stored, merging the finished contracts failed: {e}");
+                            return;
+                        }
                     }
                     ScenarioStoreSystem.CurrentScenarios.AddOrUpdate(scenarioModule, scenario, (key, existingVal) => scenario);
                 }

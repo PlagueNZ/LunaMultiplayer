@@ -170,7 +170,7 @@ namespace Server.System
                 else if (!(rate > 1) && _soloLastRate > 1)
                 {
                     LunaLog.Normal($"[PiMP] Solo warp: {client.PlayerName}'s warp ended at t={F(r.Ut)}; end-of-warp states follow");
-                    Plugin.LmpPluginHandler.FireOnConsensusWarpLanded(latest.Id, r.Ut);
+                    FireLanded(latest.Id, r.Ut);
                 }
                 else if (DateTime.UtcNow >= _nextSoloLog)
                 {

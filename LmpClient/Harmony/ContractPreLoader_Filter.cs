@@ -47,35 +47,6 @@ namespace LmpClient.Harmony
     public static class ContractPreLoader_Filter
     {
         /// <summary>
-        /// Body-target keys: the CC parameter fields that name a celestial body. A CC PARAM
-        /// must have at least one of these if it also has a body-context key.
-        /// Kept in sync with <c>ScenarioSystem.BodyIndexKeys</c>.
-        /// </summary>
-        private static readonly HashSet<string> BodyTargetKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "body", "targetBody", "destination", "origin", "body1", "body2",
-        };
-
-        /// <summary>
-        /// Keys found exclusively in CC contract parameters that also require a body-target
-        /// key. If a CC PARAM has any of these but no <see cref="BodyTargetKeys"/> entry,
-        /// the parameter is malformed and CC will throw <see cref="ArgumentException"/> and
-        /// show an in-game popup when it tries to parse the missing required body field.
-        /// Kept in sync with <c>ScenarioSystem.BodyContextKeys</c>.
-        /// </summary>
-        private static readonly HashSet<string> BodyContextKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "coverage", "scanType", "scanMode",
-            "experiment", "biome", "situation",
-            "orbitType", "minOrbit", "maxOrbit",
-            "minAltitude", "maxAltitude",
-            "minPeriapsis", "maxPeriapsis",
-            "minApoapsis", "maxApoapsis",
-            "minEccentricity", "maxEccentricity",
-            "minInclination", "maxInclination",
-        };
-
-        /// <summary>
         /// Harmony prefix applied imperatively to <c>ContractPreLoader.OnLoad(ConfigNode)</c>
         /// by <see cref="HarmonyPatcher.PatchContractPreLoader"/>.
         /// </summary>
@@ -168,19 +139,8 @@ namespace LmpClient.Harmony
                     return $"parameter type '{typeName}' is not installed on this client";
 
                 // Check 2: CC PARAM with body-context field but no body-target field.
-                if (isCC && !string.IsNullOrEmpty(typeName))
-                {
-                    var hasBodyContext = false;
-                    var hasBodyTarget = false;
-                    foreach (ConfigNode.Value v in child.values)
-                    {
-                        if (BodyContextKeys.Contains(v.name)) hasBodyContext = true;
-                        if (BodyTargetKeys.Contains(v.name)) hasBodyTarget = true;
-                    }
-
-                    if (hasBodyContext && !hasBodyTarget)
-                        return $"CC parameter '{typeName}' has body-context field (e.g. coverage/scanType) but is missing required body target (targetBody)";
-                }
+                if (isCC && LmpClient.Systems.Scenario.ScenarioSystem.LacksRequiredBody(child))
+                    return $"CC parameter '{typeName}' is missing its required body target (targetBody)";
 
                 // Recurse into nested PARAM nodes.
                 var nested = FindFirstInvalidParam(child, isCC);

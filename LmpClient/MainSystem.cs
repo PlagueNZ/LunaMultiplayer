@@ -397,6 +397,13 @@ namespace LmpClient
 
         public void DisconnectFromGame()
         {
+            // PiMP: leave like Esc > main menu. ScenarioSystem sends at the scene request and Update disconnects at the
+            // menu. Disconnecting here closes the connection before the send, which runs on another thread, gets out.
+            if (NetworkState >= ClientState.Running && HighLogic.LoadedSceneIsGame)
+            {
+                HighLogic.LoadScene(GameScenes.MAINMENU);
+                return;
+            }
             ForceQuit = true;
             ScenarioSystem.Singleton.SendScenarioModules();
             NetworkConnection.Disconnect("Quit");

@@ -77,6 +77,25 @@ namespace LmpClient.Systems.Warp
         /// <summary>PiMP (W4.1): the server's consensus warp clock, if any (WarpMode.Consensus).</summary>
         public volatile LmpCommon.Time.WarpClock WarpClock;
 
+        private readonly object _serverClockLock = new object();
+        private LmpCommon.Time.WarpClock _serverClock;
+
+        /// <summary>PiMP: the server's newest clock. Each message runs on its own pool task, so two clocks sent together
+        /// can arrive swapped; the older one is dropped. Logged only when the warp changes: a solo player's clock comes
+        /// with every report to the games that watch.</summary>
+        public void SetServerClock(LmpCommon.Time.WarpClock clock)
+        {
+            lock (_serverClockLock)
+            {
+                var last = _serverClock;
+                if (last != null && clock.T0Ticks < last.T0Ticks) return;
+                _serverClock = clock;
+                WarpClock = clock;
+                if (last != null && clock.Rate == last.Rate && clock.Target.Equals(last.Target) && clock.Limit.Equals(last.Limit)) return;
+            }
+            LunaLog.Log($"[LMP][PiMP] Warp clock: {clock}");
+        }
+
         public List<SubspaceDisplayEntry> SubspaceEntries { get; set; } = new List<SubspaceDisplayEntry>();
 
         #endregion
@@ -105,7 +124,7 @@ namespace LmpClient.Systems.Warp
         {
             base.OnDisabled();
             while (_warpEvents.TryDequeue(out _)) { }
-            WarpClock = null;
+            lock (_serverClockLock) { _serverClock = null; WarpClock = null; }
             SoloPlayer = null;
             GameEvents.onTimeWarpRateChanged.Remove(WarpEvents.OnTimeWarpChanged);
             GameEvents.onLevelWasLoadedGUIReady.Remove(WarpEvents.OnSceneChanged);

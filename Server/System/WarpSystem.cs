@@ -26,7 +26,9 @@ namespace Server.System
             content += $"#It must always contain ONLY 1 subspace which will be the most advanced in the future{Environment.NewLine}";
             content += $"#The value is defined as: subspaceId:server_time_difference_in_seconds.{Environment.NewLine}";
 
-            content += $"{WarpContext.LatestSubspace}";
+            // PiMP: a running group warp moves the latest subspace's offset and stores it only when it lands, so save
+            // the offset of this moment. Otherwise a restart mid-warp takes the universe back to the warp's start.
+            content += $"{new Subspace(WarpContext.LatestSubspace.Id, WarpContext.LatestSubspaceTime)}";
 
             FileHandler.WriteToFile(SubspaceFile, content);
         }
