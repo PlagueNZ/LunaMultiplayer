@@ -1,6 +1,7 @@
 using LmpClient.Systems.SettingsSys;
 using LmpClient.Systems.TimeSync;
 using LmpCommon.Message.Data.Warp;
+using LmpCommon.Time;
 using System;
 using System.Globalization;
 using UnityEngine;
@@ -13,12 +14,16 @@ namespace LmpClient.Systems.Warp
     /// When the server says this game is the one online (WarpMessageType.Solo, S1):
     ///   - KSP's own warp works: the warp keys and time gauge (WarpGuard.AllowRate), every warp-to
     ///     (TimeWarp_WarpTo: the map, Principia, Kerbal Alarm Clock, MechJeb); no request window;
-    ///   - once the game is within <see cref="CatchUpS"/> of the server's clock (LMP's sync brings a game
+    ///   - once the game is within SoloClock.LeadWithinS of the server's clock (LMP's sync brings a game
     ///     that is further behind up first), it leads: LMP's clock sync stands aside (ClockPolicy) and the
     ///     group-warp follower does nothing (ConsensusFollower), and this game reports its universe time
     ///     and KSP's rate every <see cref="ReportIntervalS"/> real seconds and at each rate change, which
     ///     the server's clock follows (S2, ConsensusWarp.HandleSoloReport); a report at 1x after a warp
     ///     ends it (the end-of-warp states follow);
+    ///   - a game that falls more than SoloClock.DropBehindS behind while it leads (a long scene load) stops
+    ///     leading until LMP's sync has brought it up (pimp.32: before, nothing did, and the server ignored
+    ///     its reports; 23 Dec 2026, 40 to 66 s behind until it left). The server does not send its clock to
+    ///     the game that leads, so the game keeps its own copy (SoloClock.AfterReport);
     ///   - when solo ends (a second game joined), a running warp stops at once and a final report goes
     ///     out (the server takes it for 5 s after solo ended); then group warp applies as before.
     /// </summary>
@@ -28,9 +33,6 @@ namespace LmpClient.Systems.Warp
         private const string LogPrefix = "[LMP][PiMP] ";
         private const float ReportIntervalS = 1f;
         private const float MinGapS = 0.2f;
-        /// <summary>Within this of the server's clock the game starts leading (the server takes a report up
-        /// to 2 s behind its clock, ConsensusWarp.SoloBackS).</summary>
-        private const double CatchUpS = 1.5;
         private const float LogIntervalS = 10f;
 
         private static bool _leading;
@@ -75,10 +77,19 @@ namespace LmpClient.Systems.Warp
             }
             if (!HighLogic.LoadedSceneIsGame || Planetarium.fetch == null || TimeWarp.fetch == null) return;
 
+            var err = TimeSyncSystem.CurrentErrorSec;   // < 0: behind the server
+            if (!SoloClock.Leads(_leading, err))
+            {
+                if (_leading)
+                {
+                    _leading = false;
+                    LunaLog.Log(LogPrefix + "Solo warp: " + (-err).ToString("F1", CultureInfo.InvariantCulture) + " s behind the server's clock at UT " +
+                                F(Planetarium.GetUniversalTime()) + "; LMP's clock sync brings this game up, then it leads again.");
+                }
+                return;
+            }
             if (!_leading)
             {
-                var err = TimeSyncSystem.CurrentErrorSec;   // < 0: behind the server
-                if (!(err > -CatchUpS)) return;            // LMP's clock sync brings this game up first
                 _leading = true;
                 LunaLog.Log(LogPrefix + "Solo warp: leading the server's clock from UT " + F(Planetarium.GetUniversalTime()) +
                             " (" + err.ToString("F2", CultureInfo.InvariantCulture) + " s from it).");
@@ -100,6 +111,9 @@ namespace LmpClient.Systems.Warp
             msg.Report.Ut = ut;
             msg.Report.Rate = rate < 1 ? 1 : rate;
             WarpSystem.Singleton.MessageSender.SendMessage(msg);
+            // Our copy of the clock this report sets. Not for the final report: the server sends its clock then.
+            if (Leading)
+                WarpSystem.Singleton.WarpClock = SoloClock.AfterReport(WarpSystem.Singleton.LatestSubspace, LunaNetworkTime.UtcNow.Ticks, TimeSyncSystem.ServerStartTime, ut);
 
             var now = Time.realtimeSinceStartup;
             _lastSent = now;

@@ -58,7 +58,8 @@ namespace LmpClient.Systems.Warp
 
         public ConcurrentDictionary<string, int> ClientSubspaceList { get; } = new ConcurrentDictionary<string, int>();
         public ConcurrentDictionary<int, double> Subspaces { get; } = new ConcurrentDictionary<int, double>();
-        public int LatestSubspace => Subspaces.Any() ? Subspaces.OrderByDescending(s => s.Value).First().Key : 0;
+        /// <summary>PiMP (pimp.32): never -1, LMP's "warping" placeholder (see SoloClock.LatestSubspace).</summary>
+        public int LatestSubspace => LmpCommon.Time.SoloClock.LatestSubspace(Subspaces);
         private ScreenMessage WarpMessage { get; set; }
         private WarpEvents WarpEvents { get; } = new WarpEvents();
         public bool SkipSubspaceProcess { get; set; }
