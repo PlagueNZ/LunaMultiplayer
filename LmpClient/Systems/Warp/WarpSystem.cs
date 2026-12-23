@@ -60,6 +60,7 @@ namespace LmpClient.Systems.Warp
         public ConcurrentDictionary<int, double> Subspaces { get; } = new ConcurrentDictionary<int, double>();
         /// <summary>PiMP (pimp.32): never -1, LMP's "warping" placeholder (see SoloClock.LatestSubspace).</summary>
         public int LatestSubspace => LmpCommon.Time.SoloClock.LatestSubspace(Subspaces);
+        public double WarpingSubspaceTime { get; set; }
         private ScreenMessage WarpMessage { get; set; }
         private WarpEvents WarpEvents { get; } = new WarpEvents();
         public bool SkipSubspaceProcess { get; set; }
@@ -110,6 +111,7 @@ namespace LmpClient.Systems.Warp
             GameEvents.onLevelWasLoadedGUIReady.Remove(WarpEvents.OnSceneChanged);
             ClientSubspaceList.Clear();
             Subspaces.Clear();
+            WarpingSubspaceTime = 0;
             SubspaceEntries.Clear();
             _currentSubspace = int.MinValue;
             SkipSubspaceProcess = false;
@@ -128,6 +130,7 @@ namespace LmpClient.Systems.Warp
                 SetupRoutine(new RoutineDefinition(100, RoutineExecution.Update, CheckWarpStopped));
                 SetupRoutine(new RoutineDefinition(1000, RoutineExecution.Update, WarpIfSpectatingToController));
                 SetupRoutine(new RoutineDefinition(5000, RoutineExecution.Update, CheckStuckAtWarp));
+                SetupRoutine(new RoutineDefinition(1000, RoutineExecution.Update, SendWarpingTime));
             }
         }
 
@@ -177,6 +180,18 @@ namespace LmpClient.Systems.Warp
                 WarpEvent.onTimeWarpStopped.Fire();
                 RequestNewSubspace();
             }
+        }
+
+        /// <summary>
+        /// While warping, keep the warping subspace time updated with our own time and broadcast it
+        /// so other players can see our relative time in the status window
+        /// </summary>
+        private void SendWarpingTime()
+        {
+            if (!CurrentlyWarping) return;
+
+            WarpingSubspaceTime = TimeSyncSystem.UniversalTime - TimeSyncSystem.ServerClockSec;
+            MessageSender.SendWarpingTimeMsg(WarpingSubspaceTime);
         }
 
         #endregion
@@ -278,6 +293,15 @@ namespace LmpClient.Systems.Warp
         /// </summary>
         public double GetSubspaceTime(int subspace)
         {
+            if (subspace == -1)
+            {
+                var warpingResult = TimeSyncSystem.ServerClockSec + WarpingSubspaceTime;
+                if (double.IsNaN(warpingResult) || double.IsInfinity(warpingResult) || warpingResult < 0)
+                    return 0d;
+
+                return warpingResult;
+            }
+
             if (!Subspaces.ContainsKey(subspace)) return 0d;
 
             // PiMP (W4.2): a subspace the consensus warp clock drives moves at the clock's rate.

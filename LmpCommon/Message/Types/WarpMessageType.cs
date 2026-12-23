@@ -21,6 +21,9 @@
         // PiMP (W4.3, Jacob 26 Oct): the proposer sets the group warp's rate while it runs.
         RateRequest = 13,
         // PiMP (solo warp S1, Jacob 5 Dec 2026): server -> client, who (if anyone) is alone and leads the clock.
-        Solo = 14
+        Solo = 14,
+        // Upstream's (LMP PR #739), where it is 5. Moved here at the merge of 24 Dec 2026, because 5 to 14 were
+        // already in use between PiMP's servers and clients. Stock clients can't join a PiMP server anyway.
+        WarpingTime = 15
     }
 }

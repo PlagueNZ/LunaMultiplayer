@@ -112,6 +112,13 @@ namespace LmpClient.Systems.Warp
                         LunaLog.Log(d.Solo ? $"[LMP][PiMP] Solo warp on: {d.Player} is alone and leads the clock." : "[LMP][PiMP] Solo warp off: group warp.");
                     }
                     break;
+                case WarpMessageType.WarpingTime:
+                    {
+                        var data = (WarpingTimeMsgData)msgData;
+                        if (data.PlayerName != SettingsSystem.CurrentSettings.PlayerName && !System.CurrentlyWarping)
+                            System.WarpingSubspaceTime = data.ServerTimeDifference;
+                    }
+                    break;
                 default:
                     {
                         LunaLog.LogError($"[LMP]: Unhandled WARP_MESSAGE type: {msgData.WarpMessageType}");

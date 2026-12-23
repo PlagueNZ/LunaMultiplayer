@@ -26,7 +26,8 @@ namespace LmpCommon.Message.Client
             [(ushort)WarpMessageType.Vote] = typeof(WarpVoteMsgData),
             [(ushort)WarpMessageType.Report] = typeof(WarpReportMsgData),
             [(ushort)WarpMessageType.StopRequest] = typeof(WarpStopRequestMsgData),
-            [(ushort)WarpMessageType.RateRequest] = typeof(WarpRateRequestMsgData)
+            [(ushort)WarpMessageType.RateRequest] = typeof(WarpRateRequestMsgData),
+            [(ushort)WarpMessageType.WarpingTime] = typeof(WarpingTimeMsgData)
         };
 
         public override ClientMessageType MessageType => ClientMessageType.Warp;

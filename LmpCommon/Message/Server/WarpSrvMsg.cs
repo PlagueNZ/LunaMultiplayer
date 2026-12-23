@@ -26,7 +26,8 @@ namespace LmpCommon.Message.Server
             [(ushort)WarpMessageType.Clock] = typeof(WarpClockMsgData),
             [(ushort)WarpMessageType.Ask] = typeof(WarpAskMsgData),
             [(ushort)WarpMessageType.Result] = typeof(WarpResultMsgData),
-            [(ushort)WarpMessageType.Solo] = typeof(WarpSoloMsgData)
+            [(ushort)WarpMessageType.Solo] = typeof(WarpSoloMsgData),
+            [(ushort)WarpMessageType.WarpingTime] = typeof(WarpingTimeMsgData)
         };
 
         public override ServerMessageType MessageType => ServerMessageType.Warp;
