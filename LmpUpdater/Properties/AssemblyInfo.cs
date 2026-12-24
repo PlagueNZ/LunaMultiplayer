@@ -15,4 +15,4 @@ using System.Runtime.InteropServices;
 
 [assembly: AssemblyVersion("0.31.0.34")]
 [assembly: AssemblyFileVersion("0.31.0.34")]
-[assembly: AssemblyInformationalVersion("0.31.0-pimp.35")]
+[assembly: AssemblyInformationalVersion("0.31.0-pimp.36")]

@@ -1,6 +1,7 @@
 ﻿using LmpClient.Base;
 using LmpClient.Utilities;
 using LmpClient.Windows.Mod;
+using LmpCommon.ModFile;
 using LmpCommon.ModFile.Structure;
 using LmpCommon.Xml;
 using System.Collections.Generic;
@@ -12,6 +13,10 @@ namespace LmpClient.Systems.Mod
     public class ModFileHandler : SubSystem<ModSystem>
     {
         private static readonly StringBuilder Sb = new StringBuilder();
+
+        // PiMP (pimp.36): hashes of the listed files that are not DLLs, as they were when first asked for. Kept until KSP
+        // closes: KSP reads its settings files once, at the start, so a file that is put right now counts after a restart.
+        private static readonly Dictionary<string, string> ListedFileHashes = new Dictionary<string, string>();
 
         public bool ParseModFile(ModControlStructure modFileData)
         {
@@ -105,17 +110,27 @@ namespace LmpClient.Systems.Mod
             return true;
         }
 
+        /// <summary>Null when this game does not have the file.</summary>
+        private static string GetFileHash(string path)
+        {
+            if (System.DllList.TryGetValue(path, out var sha) || ListedFile.IsPlugin(path)) return sha;
+
+            if (!ListedFileHashes.TryGetValue(path, out sha))
+                ListedFileHashes[path] = sha = ListedFile.Sha(CommonUtil.CombinePaths(MainSystem.KspPath, "GameData"), path);
+            return sha;
+        }
+
         private static bool CheckMandatoryFile(DllFile item)
         {
-            var fileExists = System.DllList.ContainsKey(item.FilePath);
-            if (!fileExists)
+            var sha = GetFileHash(item.FilePath);
+            if (sha == null)
             {
                 Sb.AppendLine($"Required file {item.FilePath} is missing!");
                 System.MandatoryFilesNotFound.Add(item);
 
                 return false;
             }
-            if (!string.IsNullOrEmpty(item.Sha) && System.DllList[item.FilePath] != item.Sha)
+            if (!string.IsNullOrEmpty(item.Sha) && sha != item.Sha)
             {
                 Sb.AppendLine($"Required file {item.FilePath} does not match hash {item.Sha}!");
                 System.MandatoryFilesDifferentSha.Add(item);
