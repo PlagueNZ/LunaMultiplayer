@@ -92,6 +92,7 @@ namespace Server.System
                 msgData.ScenarioCount = scenarioDataArray.Length;
 
                 MessageQueuer.SendToClient<ScenarioSrvMsg>(client, msgData);
+                KerbalismSystem.Welcome(client);
             }
             catch (Exception e)
             {
@@ -107,7 +108,7 @@ namespace Server.System
             for (var i = 0; i < data.ScenarioCount; i++)
             {
                 var scenarioAsConfigNode = Encoding.UTF8.GetString(data.ScenariosData[i].Data, 0, data.ScenariosData[i].NumBytes);
-                ScenarioDataUpdater.RawConfigNodeInsertOrUpdate(data.ScenariosData[i].Module, scenarioAsConfigNode);
+                ScenarioDataUpdater.RawConfigNodeInsertOrUpdate(data.ScenariosData[i].Module, scenarioAsConfigNode, client.PlayerName);
             }
         }
     }

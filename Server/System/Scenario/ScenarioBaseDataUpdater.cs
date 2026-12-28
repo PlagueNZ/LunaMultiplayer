@@ -39,7 +39,7 @@ namespace Server.System.Scenario
         /// Raw updates a scenario in the dictionary, stripping outer { } braces
         /// that KSP's ConfigNode serializer adds (same fix as ParseClientConfigNode).
         /// </summary>
-        public static void RawConfigNodeInsertOrUpdate(string scenarioModule, string scenarioAsConfigNode)
+        public static void RawConfigNodeInsertOrUpdate(string scenarioModule, string scenarioAsConfigNode, string sender = null)
         {
             _ = Task.Run(() =>
             {
@@ -66,12 +66,15 @@ namespace Server.System.Scenario
                             return;
                         }
                     }
+                    string kerbalismNews = null;
                     // PiMP (28 Dec 2026): nor what another player discovered or scanned.
                     if (ScenarioStoreSystem.CurrentScenarios.TryGetValue(scenarioModule, out var stored))
                     {
                         try
                         {
                             var kept = KeepDiscoveries(scenarioModule, stored, scenario);
+                            if (scenarioModule == KerbalismJoin.Module && sender != null)
+                                kerbalismNews = KerbalismSystem.Join(stored, scenario, sender);
                             if (kept != null)
                                 LunaLog.Normal($"[PiMP] {scenarioModule} from a game lacked what the server has; kept it for: {kept}");
                         }
@@ -82,6 +85,7 @@ namespace Server.System.Scenario
                         }
                     }
                     ScenarioStoreSystem.CurrentScenarios.AddOrUpdate(scenarioModule, scenario, (key, existingVal) => scenario);
+                    if (kerbalismNews != null) KerbalismSystem.Tell(sender, kerbalismNews);
                 }
             });
         }
