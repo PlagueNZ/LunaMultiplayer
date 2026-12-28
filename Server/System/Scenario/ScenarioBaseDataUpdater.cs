@@ -66,6 +66,21 @@ namespace Server.System.Scenario
                             return;
                         }
                     }
+                    // PiMP (28 Dec 2026): nor what another player discovered or scanned.
+                    if (ScenarioStoreSystem.CurrentScenarios.TryGetValue(scenarioModule, out var stored))
+                    {
+                        try
+                        {
+                            var kept = KeepDiscoveries(scenarioModule, stored, scenario);
+                            if (kept != null)
+                                LunaLog.Normal($"[PiMP] {scenarioModule} from a game lacked what the server has; kept it for: {kept}");
+                        }
+                        catch (Exception e)
+                        {
+                            LunaLog.Error($"[PiMP] {scenarioModule} from a game not stored, joining it with the server's failed: {e}");
+                            return;
+                        }
+                    }
                     ScenarioStoreSystem.CurrentScenarios.AddOrUpdate(scenarioModule, scenario, (key, existingVal) => scenario);
                 }
             });
