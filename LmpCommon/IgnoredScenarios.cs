@@ -9,6 +9,7 @@ namespace LmpCommon
             "ScenarioNewGameIntro", //Don't receive this - it resets the "new game" flag and triggers first-run popups (e.g. ClickThroughBlocker)
             "ScenarioDiscoverableObjects", //Asteroids have their own system
             "ScenarioCustomWaypoints", //Don't sync this
+            "LastKSC", //PiMP: KSCSwitcher's last launch site is each player's own (LmpClient OwnLaunchSite)
             // CivilianPopulation stores its entire state in a single value
             // (repoJSON) whose contents are a JSON blob containing literal '{' and
             // '}' characters. The server-side LunaConfigNode parser treats those
@@ -24,6 +25,7 @@ namespace LmpCommon
             "ScenarioNewGameIntro", //Do not send this scenario as it just contains true/false in case we accepted the tutorial
             "ScenarioDiscoverableObjects", //Asteroids have their own system
             "ScenarioCustomWaypoints",//Don't sync this
+            "LastKSC",//PiMP: see IgnoreReceive
             "ContractSystem", //This scenario has its own handling system
             "Funding",//This scenario has its own handling system
             "ProgressTracking",//This scenario has its own handling system

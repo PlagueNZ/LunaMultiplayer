@@ -33,6 +33,32 @@ namespace LmpClient.Base
         {
             SuppressClickThroughBlockerPopup();
             PatchContractPreLoader();
+            PatchKerbalRenamer();
+        }
+
+        /// <summary>PiMP (pimp.40): KerbalRenamer keeps the names the server sent (KerbalRenamer_OnKerbalAdded).</summary>
+        private static void PatchKerbalRenamer()
+        {
+            try
+            {
+                var renamerType = HarmonyLib.AccessTools.TypeByName("Renamer.KerbalRenamer");
+                if (renamerType == null) return;
+
+                var onKerbalAdded = HarmonyLib.AccessTools.Method(renamerType, "OnKerbalAdded", new[] { typeof(ProtoCrewMember) });
+                if (onKerbalAdded == null)
+                {
+                    LunaLog.LogWarning("[LMP]: [PiMP] KerbalRenamer.OnKerbalAdded not found, so it may rename the server's kerbals.");
+                    return;
+                }
+
+                HarmonyInstance.Patch(onKerbalAdded,
+                    prefix: new HarmonyLib.HarmonyMethod(typeof(LmpClient.Harmony.KerbalRenamer_OnKerbalAdded), "Prefix"));
+                LunaLog.Log("[LMP]: [PiMP] KerbalRenamer keeps the names the server sent.");
+            }
+            catch (Exception e)
+            {
+                LunaLog.LogWarning($"[LMP]: [PiMP] Could not patch KerbalRenamer: {e.Message}");
+            }
         }
 
         /// <summary>

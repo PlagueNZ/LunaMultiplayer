@@ -130,6 +130,7 @@ namespace LmpClient.Systems.Scenario
                         return;
                     }
 
+                    OwnLaunchSite.Remember();   // PiMP (pimp.40)
                     ParseModulesToConfigNodes(loadedModules.Where(s => s != null));
                     TaskFactory.StartNew(SendModulesConfigNodes);
                 }
@@ -380,6 +381,8 @@ namespace LmpClient.Systems.Scenario
                     LunaLog.Log($"[LMP]: Skipping {psm.moduleName} scenario data in {SettingsSystem.ServerSettings.GameMode} mode");
                 }
             }
+
+            OwnLaunchSite.PutIntoGame(HighLogic.CurrentGame);   // PiMP (pimp.40)
         }
 
         /// <summary>

@@ -22,6 +22,9 @@ namespace LmpClient.Systems.KerbalSys
 
         private bool _pendingGameUpdate;
 
+        /// <summary>PiMP (pimp.40): true while a kerbal from the server is being added, so KerbalRenamer keeps its name.</summary>
+        public static bool AddingServerKerbal { get; private set; }
+
         public bool KerbalSystemReady => Enabled && HighLogic.CurrentGame?.CrewRoster != null;
 
         public KerbalEvents KerbalEvents { get; } = new KerbalEvents();
@@ -253,7 +256,15 @@ namespace LmpClient.Systems.KerbalSys
 
             if (existingKerbal == null)
             {
-                HighLogic.CurrentGame.CrewRoster.AddCrewMember(protoCrew);
+                AddingServerKerbal = true;
+                try
+                {
+                    HighLogic.CurrentGame.CrewRoster.AddCrewMember(protoCrew);
+                }
+                finally
+                {
+                    AddingServerKerbal = false;
+                }
             }
             else
             {

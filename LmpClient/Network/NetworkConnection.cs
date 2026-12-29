@@ -61,15 +61,19 @@ namespace LmpClient.Network
                 LunaLog.LogError($"[LMP]: Hostname resolution failed, check for typos");
                 Disconnect("Hostname resolution failed");
             }
-            ConnectToServer(endpoints, password);
+            ConnectToServer(endpoints, password, $"{hostname}:{port}");
         }
 
-        public static void ConnectToServer(IPEndPoint[] endpoints, string password)
+        /// <summary>PiMP (pimp.40): the server as the player entered it, or its first address when picked from the server list.</summary>
+        public static string ServerAddress { get; private set; } = "";
+
+        public static void ConnectToServer(IPEndPoint[] endpoints, string password, string serverAddress = null)
         {
             if (MainSystem.NetworkState > ClientState.Disconnected || endpoints == null || endpoints.Length == 0)
                 return;
 
             MainSystem.NetworkState = ClientState.Connecting;
+            ServerAddress = serverAddress ?? endpoints[0]?.ToString() ?? "";
 
             SystemBase.TaskFactory.StartNew(() =>
             {
