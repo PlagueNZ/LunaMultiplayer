@@ -36,30 +36,69 @@ namespace LmpCommonTest
         public void EachServerKeepsItsOwnSite()
         {
             var choices = new List<LaunchSiteChoice>();
-            Assert.AreEqual("", ModCompat.GetLaunchSite(choices, "a.example:8800"));
+            Assert.AreEqual("", ModCompat.GetLaunchSite(choices, "a.example:8800", U1));
 
-            Assert.IsTrue(ModCompat.SetLaunchSite(choices, "a.example:8800", "us_vandenberg"));
-            Assert.IsTrue(ModCompat.SetLaunchSite(choices, "a.example:8805", "us_cape_canaveral"));
-            Assert.AreEqual("us_vandenberg", ModCompat.GetLaunchSite(choices, "A.Example:8800"));
-            Assert.AreEqual("us_cape_canaveral", ModCompat.GetLaunchSite(choices, "a.example:8805"));
+            Assert.IsTrue(ModCompat.SetLaunchSite(choices, "a.example:8800", U1, "us_vandenberg"));
+            Assert.IsTrue(ModCompat.SetLaunchSite(choices, "a.example:8805", U1, "us_cape_canaveral"));
+            Assert.AreEqual("us_vandenberg", ModCompat.GetLaunchSite(choices, "A.Example:8800", U1));
+            Assert.AreEqual("us_cape_canaveral", ModCompat.GetLaunchSite(choices, "a.example:8805", U1));
 
-            Assert.IsFalse(ModCompat.SetLaunchSite(choices, "a.example:8800", "us_vandenberg"), "nothing changed, nothing to save");
-            Assert.IsTrue(ModCompat.SetLaunchSite(choices, "a.example:8800", "baikonur"));
-            Assert.AreEqual("baikonur", ModCompat.GetLaunchSite(choices, "a.example:8800"));
+            Assert.IsFalse(ModCompat.SetLaunchSite(choices, "a.example:8800", U1, "us_vandenberg"), "nothing changed, nothing to save");
+            Assert.IsTrue(ModCompat.SetLaunchSite(choices, "a.example:8800", U1, "baikonur"));
+            Assert.AreEqual("baikonur", ModCompat.GetLaunchSite(choices, "a.example:8800", U1));
             Assert.AreEqual(2, choices.Count);
+        }
+
+        private const string U1 = "2026-12-29T22:56:08", U2 = "2026-12-30T08:00:00";
+
+        /// <summary>pimp.43: the site of a deleted universe came back in the new one (Jacob, 30 Dec 2026: nz_mahia).</summary>
+        [TestMethod]
+        public void ANewUniverseStartsAtTheDefaultSite()
+        {
+            var choices = new List<LaunchSiteChoice>();
+            ModCompat.SetLaunchSite(choices, "a.example:8805", U1, "nz_mahia");
+            Assert.AreEqual("", ModCompat.GetLaunchSite(choices, "a.example:8805", U2));
+
+            Assert.IsTrue(ModCompat.SetLaunchSite(choices, "a.example:8805", U2, "nz_mahia"), "the same site, but the new universe has to be written down");
+            Assert.AreEqual("nz_mahia", ModCompat.GetLaunchSite(choices, "a.example:8805", U2));
+            Assert.AreEqual("", ModCompat.GetLaunchSite(choices, "a.example:8805", U1));
+            Assert.AreEqual(1, choices.Count, "one entry for each server, however many universes it has had");
+        }
+
+        /// <summary>Settings of pimp.40 to 42 name no universe, so nobody knows which one the site belongs to.</summary>
+        [TestMethod]
+        public void ASiteWithoutAUniverseDoesNotCount()
+        {
+            var choices = new List<LaunchSiteChoice> { new LaunchSiteChoice { Server = "a:1", Site = "nz_mahia" } };
+            Assert.AreEqual("", ModCompat.GetLaunchSite(choices, "a:1", U1));
+            Assert.AreEqual("", ModCompat.GetLaunchSite(choices, "a:1", ""));
+            Assert.IsFalse(ModCompat.SetLaunchSite(choices, "a:1", "", "x"));
+        }
+
+        /// <summary>A server that has made its universe itself knows the start more exactly until its first restart.</summary>
+        [TestMethod]
+        public void AUniverseKeepsItsNameAfterARestart()
+        {
+            var start = new System.DateTime(2026, 12, 29, 22, 56, 8);
+            Assert.AreEqual(U1, ModCompat.UniverseKey(start.Ticks));
+            Assert.AreEqual(U1, ModCompat.UniverseKey(start.AddMilliseconds(940).Ticks));
+            Assert.AreNotEqual(U1, ModCompat.UniverseKey(start.AddSeconds(1).Ticks));
+            Assert.AreEqual("", ModCompat.UniverseKey(0));
+            Assert.AreEqual("", ModCompat.UniverseKey(-5));
+            Assert.AreEqual("", ModCompat.UniverseKey(long.MaxValue));
         }
 
         [TestMethod]
         public void NothingKnownChangesNothing()
         {
-            var choices = new List<LaunchSiteChoice> { null, new LaunchSiteChoice { Server = "a:1", Site = "x" } };
-            Assert.IsFalse(ModCompat.SetLaunchSite(choices, "a:1", ""));
-            Assert.IsFalse(ModCompat.SetLaunchSite(choices, "a:1", null));
-            Assert.IsFalse(ModCompat.SetLaunchSite(choices, "", "y"));
-            Assert.IsFalse(ModCompat.SetLaunchSite(null, "a:1", "y"));
-            Assert.AreEqual("x", ModCompat.GetLaunchSite(choices, "a:1"));
-            Assert.AreEqual("", ModCompat.GetLaunchSite(null, "a:1"));
-            Assert.AreEqual("", ModCompat.GetLaunchSite(choices, null));
+            var choices = new List<LaunchSiteChoice> { null, new LaunchSiteChoice { Server = "a:1", Universe = U1, Site = "x" } };
+            Assert.IsFalse(ModCompat.SetLaunchSite(choices, "a:1", U1, ""));
+            Assert.IsFalse(ModCompat.SetLaunchSite(choices, "a:1", U1, null));
+            Assert.IsFalse(ModCompat.SetLaunchSite(choices, "", U1, "y"));
+            Assert.IsFalse(ModCompat.SetLaunchSite(null, "a:1", U1, "y"));
+            Assert.AreEqual("x", ModCompat.GetLaunchSite(choices, "a:1", U1));
+            Assert.AreEqual("", ModCompat.GetLaunchSite(null, "a:1", U1));
+            Assert.AreEqual("", ModCompat.GetLaunchSite(choices, null, U1));
         }
 
         [TestMethod]
@@ -68,9 +107,9 @@ namespace LmpCommonTest
             var file = System.IO.Path.GetTempFileName();
             try
             {
-                LunaXmlSerializer.WriteToXmlFile(new List<LaunchSiteChoice> { new LaunchSiteChoice { Server = "a.example:8800", Site = "ru_baikonur" } }, file);
+                LunaXmlSerializer.WriteToXmlFile(new List<LaunchSiteChoice> { new LaunchSiteChoice { Server = "a.example:8800", Universe = U1, Site = "ru_baikonur" } }, file);
                 var read = LunaXmlSerializer.ReadXmlFromPath<List<LaunchSiteChoice>>(file);
-                Assert.AreEqual("ru_baikonur", ModCompat.GetLaunchSite(read, "a.example:8800"));
+                Assert.AreEqual("ru_baikonur", ModCompat.GetLaunchSite(read, "a.example:8800", U1));
             }
             finally { System.IO.File.Delete(file); }
         }

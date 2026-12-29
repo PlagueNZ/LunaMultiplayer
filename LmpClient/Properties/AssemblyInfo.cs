@@ -15,7 +15,7 @@ using System.Runtime.InteropServices;
 
 [assembly: AssemblyVersion("0.31.0.34")]
 [assembly: AssemblyFileVersion("0.31.0.34")]
-[assembly: AssemblyInformationalVersion("0.31.0-pimp.42")]
+[assembly: AssemblyInformationalVersion("0.31.0-pimp.43")]
 
 // Type forwarders that keep older mods binding LmpCommon types via LmpClient live in
 // TypeForwarding.cs (single source to avoid duplicate CS0739 forwarder declarations).

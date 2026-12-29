@@ -1,6 +1,7 @@
 using HarmonyLib;
 using LmpClient.Network;
 using LmpClient.Systems.SettingsSys;
+using LmpClient.Systems.TimeSync;
 using LmpCommon;
 using LmpCommon.Enums;
 using System;
@@ -14,6 +15,7 @@ namespace LmpClient.Utilities
     /// the last player used. It also adds an empty LastKSC to every new game, LMP's blank one too, so the
     /// server's copy came second and was not read. Now LastKSC is not shared (IgnoredScenarios): the site is
     /// kept in this install's LMP settings, per server, and the game starts with one LastKSC that holds it.
+    /// It counts for one universe only (pimp.43): a new one starts at KSCSwitcher's default, with Sol Cape Canaveral.
     /// Before, players needed a KSCSwitcher made for LMP.
     /// </summary>
     internal static class OwnLaunchSite
@@ -43,14 +45,16 @@ namespace LmpClient.Utilities
             }
         }
 
-        /// <summary>At a join, before the game starts: one LastKSC with this player's site for this server.</summary>
+        private static string Universe => ModCompat.UniverseKey(TimeSyncSystem.ServerStartTime);
+
+        /// <summary>At a join, before the game starts: one LastKSC with this player's site for this universe.</summary>
         public static void PutIntoGame(Game game)
         {
             try
             {
                 if (!Installed || game?.scenarios == null) return;
 
-                var site = ModCompat.GetLaunchSite(SettingsSystem.CurrentSettings.LaunchSites, NetworkConnection.ServerAddress);
+                var site = ModCompat.GetLaunchSite(SettingsSystem.CurrentSettings.LaunchSites, NetworkConnection.ServerAddress, Universe);
                 var node = new ConfigNode("SCENARIO");
                 node.AddValue("name", Scenario);
                 node.AddValue("scene", ((int)GameScenes.TRACKSTATION).ToString());
@@ -79,7 +83,7 @@ namespace LmpClient.Utilities
                 var sites = loader == null ? null : _sites.GetValue(loader);
                 if (sites == null) return;
 
-                if (ModCompat.SetLaunchSite(SettingsSystem.CurrentSettings.LaunchSites, NetworkConnection.ServerAddress,
+                if (ModCompat.SetLaunchSite(SettingsSystem.CurrentSettings.LaunchSites, NetworkConnection.ServerAddress, Universe,
                     _lastSite.GetValue(sites) as string))
                     SettingsSystem.SaveSettings();
             }
