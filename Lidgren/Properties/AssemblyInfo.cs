@@ -16,7 +16,7 @@ using System.Runtime.InteropServices;
 
 [assembly: AssemblyVersion("0.31.0.34")]
 [assembly: AssemblyFileVersion("0.31.0.34")]
-[assembly: AssemblyInformationalVersion("0.31.0-pimp.43")]
+[assembly: AssemblyInformationalVersion("0.31.0-pimp.44")]
 
 [assembly: System.CLSCompliant(true)]
 [assembly: InternalsVisibleTo("LmpCommonTest")]

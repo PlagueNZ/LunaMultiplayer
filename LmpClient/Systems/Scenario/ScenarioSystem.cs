@@ -432,7 +432,12 @@ namespace LmpClient.Systems.Scenario
                 // validation here so contracts that would cause CC's ParseCelestialBodyValue
                 // to throw ArgumentException never reach that code path.
                 var typeName = contractNode.GetValue("type") ?? string.Empty;
-                var isCC = string.Equals(typeName, "ConfiguredContract", StringComparison.OrdinalIgnoreCase);
+                var isCC = ModCompat.PreLoaderReads(typeName);
+
+                // PiMP (pimp.44): CC reads every node as one of its own. KSP's contracts failed there, and KSP took
+                // their failure penalty at every join (31,360 funds for LMP's four starter contracts).
+                if (!isCC) continue;
+
                 var invalidBody = FindInvalidBodyIndex(contractNode, isCC);
                 if (invalidBody != null)
                 {

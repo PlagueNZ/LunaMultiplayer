@@ -115,6 +115,14 @@ namespace LmpCommonTest
         }
 
         [TestMethod]
+        public void OnlyContractConfiguratorsOwnContractsGoIntoItsPreLoader()
+        {
+            Assert.IsTrue(ModCompat.PreLoaderReads("ConfiguredContract"));
+            foreach (var type in new[] { "ExplorationContract", "TourismContract", "ConfiguredContractOther", "", null })
+                Assert.IsFalse(ModCompat.PreLoaderReads(type), type);
+        }
+
+        [TestMethod]
         public void TheLaunchSiteIsNotShared()
         {
             CollectionAssert.Contains(IgnoredScenarios.IgnoreSend, "LastKSC");

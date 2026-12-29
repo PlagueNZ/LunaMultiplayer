@@ -272,6 +272,27 @@ namespace ServerTest
         private static string ConfigFile => Path.Combine(ServerContext.ConfigDirectory, "GeneralSettings.xml");
         private static string Scenario(string name) => Path.Combine(ScenarioSystem.ScenariosPath, name + ".txt");
 
+        /// <summary>
+        /// pimp.44: LMP's four starter contracts are gone. Contract Configurator could not read them and KSP took their
+        /// penalty at each join. The games make the contracts, and the first one that comes in has a place to go.
+        /// </summary>
+        [TestMethod]
+        public void TestANewCareerHasNoContractsOfItsOwn()
+        {
+            StartWith(GameMode.Career);
+            var contracts = ScenarioStoreSystem.CurrentScenarios["ContractSystem"].GetNode("CONTRACTS");
+            Assert.IsNotNull(contracts);
+            Assert.AreEqual(0, contracts.Value.GetNodes("CONTRACT").Count);
+            Assert.IsFalse(File.ReadAllText(Scenario("ContractSystem")).Contains("guid ="));
+            Assert.IsNotNull(ScenarioStoreSystem.CurrentScenarios["ContractSystem"].GetNode("WEIGHTS"));
+
+            // Also after the server wrote it and read it again.
+            BackupSystem.SaveNow();
+            ScenarioStoreSystem.CurrentScenarios.Clear();
+            ScenarioStoreSystem.LoadExistingScenarios(false);
+            Assert.IsNotNull(ScenarioStoreSystem.CurrentScenarios["ContractSystem"].GetNode("CONTRACTS"));
+        }
+
         [TestMethod]
         public void TestTheAdminChoosesTheGameType()
         {

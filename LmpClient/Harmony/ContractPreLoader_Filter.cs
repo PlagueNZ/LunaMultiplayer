@@ -1,4 +1,5 @@
 using Contracts;
+using LmpCommon;
 using LmpCommon.Enums;
 using System;
 using System.Collections.Generic;
@@ -55,21 +56,19 @@ namespace LmpClient.Harmony
             if (MainSystem.NetworkState < ClientState.Connected) return;
 
             // Guard: ensure ContractSystem has been initialised (it loads before ContractPreLoader).
-            if (ContractSystem.Instance == null)
-            {
-                LunaLog.LogWarning("[ContractPreLoader_Filter]: ContractSystem.Instance is null — skipping pre-validation.");
-                return;
-            }
+            var checkParams = ContractSystem.Instance != null;
+            if (!checkParams)
+                LunaLog.LogWarning("[ContractPreLoader_Filter]: ContractSystem.Instance is null — skipping pre-validation of parameters.");
 
-            FilterContracts(node);
+            FilterContracts(node, checkParams);
         }
 
         /// <summary>
         /// Removes CONTRACT child nodes from <paramref name="scenarioNode"/> that would
-        /// cause <c>Contract.Load</c> to throw (unknown parameter type or malformed CC
-        /// parameter data). All other child nodes are preserved unchanged.
+        /// cause <c>Contract.Load</c> to throw (not a CC contract, unknown parameter type or malformed
+        /// CC parameter data). All other child nodes are preserved unchanged.
         /// </summary>
-        private static void FilterContracts(ConfigNode scenarioNode)
+        private static void FilterContracts(ConfigNode scenarioNode, bool checkParams)
         {
             // Snapshot child nodes before we modify the parent.
             var snapshot = new List<ConfigNode>(scenarioNode.nodes.Count);
@@ -83,8 +82,17 @@ namespace LmpClient.Harmony
             {
                 if (string.Equals(child.name, "CONTRACT", StringComparison.OrdinalIgnoreCase))
                 {
-                    var isCC = string.Equals(child.GetValue("type"), "ConfiguredContract", StringComparison.OrdinalIgnoreCase);
-                    var reason = FindFirstInvalidParam(child, isCC);
+                    var isCC = ModCompat.PreLoaderReads(child.GetValue("type"));
+
+                    // PiMP (pimp.44): older clients put KSP's own contracts in here as well. Those stay in ContractSystem.
+                    if (!isCC)
+                    {
+                        LunaLog.Log($"[LMP]: ContractPreLoader — contract {child.GetValue("guid")} ({child.GetValue("type")}) isn't one of Contract Configurator's, left out.");
+                        removedCount++;
+                        continue;
+                    }
+
+                    var reason = checkParams ? FindFirstInvalidParam(child, true) : null;
                     if (reason != null)
                     {
                         var guid = child.GetValue("guid") ?? "unknown";
@@ -106,7 +114,7 @@ namespace LmpClient.Harmony
             foreach (var keep in toKeep)
                 scenarioNode.AddNode(keep);
 
-            LunaLog.Log($"[ContractPreLoader_Filter]: Removed {removedCount} contract(s) with invalid parameters from ContractPreLoader scenario.");
+            LunaLog.Log($"[ContractPreLoader_Filter]: Removed {removedCount} contract(s) it cannot read from ContractPreLoader scenario.");
         }
 
         /// <summary>

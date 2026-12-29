@@ -33,6 +33,16 @@ namespace LmpCommon
         }
 
         /// <summary>
+        /// Whether Contract Configurator's ContractPreLoader can read a contract of this type (pimp.44). It reads
+        /// every one as its own ConfiguredContract; any other type fails there, and KSP then takes that contract's
+        /// failure penalty from the player at each join.
+        /// </summary>
+        public static bool PreLoaderReads(string contractType)
+        {
+            return string.Equals(contractType, "ConfiguredContract", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
         /// A universe's name for the player's settings: when it started, to the whole second, because the server's
         /// StartTime.txt keeps no more than that. Empty while the start is not known.
         /// </summary>
