@@ -161,6 +161,110 @@ namespace ServerTest
 
         #endregion
 
+        #region PiMP Observatory
+
+        private const string Scenario = "PiMPObservatoryScenario";
+
+        private static ConfigNode Sky(bool chosen, params string[] lines) =>
+            Node(Scenario, $"name = {Scenario}\nscene = 5, 6, 7, 8\nchosen = {chosen}\nhide = True\ninSettings = False\nstart = {(chosen ? "First steps" : "")}\n{string.Join("\n", lines)}\n");
+
+        private static string[] Lines(ConfigNode scenario) =>
+            new[] { "id", "level", "world", "signal", "photo", "job", "paid" }.SelectMany(k => scenario.GetValues(k).Select(v => $"{k} = {v.Value}")).OrderBy(l => l, StringComparer.Ordinal).ToArray();
+
+        /// <summary>Joins both ways round and returns the lines, which have to be the same.</summary>
+        private static string[] Joined(string[] a, string[] b)
+        {
+            ConfigNode ab = Sky(true, b), ba = Sky(true, a);
+            ScenarioDataUpdater.KeepDiscoveries(Scenario, Sky(true, a), ab);
+            ScenarioDataUpdater.KeepDiscoveries(Scenario, Sky(true, b), ba);
+            var lines = Lines(SaveAndLoad(ab));
+            CollectionAssert.AreEqual(lines, Lines(SaveAndLoad(ba)), "the order must not matter");
+            return lines;
+        }
+
+        [TestMethod]
+        public void AnEmptyCopyWipesNothing()
+        {
+            var all = new[]
+            {
+                "id = 1a2b3c4d", "job = research2|Mars|300|400", "job = research3|Mars|500|600", "job = research|Mars|100|200", "job = search|Mars|0|90", "level = 2|50|Jacob",
+                "paid = first|7", "photo = Mars|43200|Jacob", "photo = Mars|86400|Jacob|2", "photo = Mars|95|Terrence", "signal = Mars|90|1", "world = Mars|600|the Observatory", "world = Moon|0|known from the start"
+            };
+            var game = Sky(false);
+            StringAssert.Contains(ScenarioDataUpdater.KeepDiscoveries(Scenario, Sky(true, all), game), "world Mars|600|the Observatory");
+
+            var loaded = SaveAndLoad(game);
+            CollectionAssert.AreEqual(all, Lines(loaded));
+            Assert.AreEqual("True", loaded.GetValue("chosen").Value);
+            Assert.AreEqual("First steps", loaded.GetValue("start").Value);
+            Assert.AreEqual("5, 6, 7, 8", loaded.GetValue("scene").Value);
+        }
+
+        [TestMethod]
+        public void TheSameCopyKeepsNothing()
+        {
+            var lines = new[] { "id = 1a2b3c4d", "level = 3|50|Jacob", "world = Mars|600|Ares 1", "photo = Venus|95|Terrence" };
+            Assert.IsNull(ScenarioDataUpdater.KeepDiscoveries(Scenario, Sky(true, lines), Sky(true, lines)));
+            Assert.IsNull(ScenarioDataUpdater.KeepDiscoveries(Scenario, Sky(true, lines), Sky(true, lines.Append("world = Venus|700|Ares 2").ToArray())));
+            Assert.IsNull(ScenarioDataUpdater.KeepDiscoveries(Scenario, null, Sky(true, lines)));
+        }
+
+        [DataTestMethod]
+        [DataRow("world = Mars|600|Jacob", "world = Mars|1000|Aaron", DisplayName = "world: the earlier time, as a number")]
+        [DataRow("world = Mars|600|Ares", "world = Mars|600|ares", DisplayName = "world: same time, the name that sorts first")]
+        [DataRow("world = Mars|0|known from the start", "world = Mars|600|Ares", DisplayName = "world: known from the start")]
+        [DataRow("signal = Mars|600|1", "signal = Mars|700|2", DisplayName = "signal: the earlier time")]
+        [DataRow("signal = Mars|600|10", "signal = Mars|600|9", DisplayName = "signal: same time, the higher number")]
+        [DataRow("job = search|Mars|5|900", "job = search|Mars|50|100", DisplayName = "job: the earlier start")]
+        [DataRow("job = research2|Mars|5|100", "job = research2|Mars|5|900", DisplayName = "job: same start, the earlier end")]
+        [DataRow("level = 3|900|Terrence", "level = 2|50|Jacob", DisplayName = "level: the highest")]
+        [DataRow("level = 2|50|Terrence", "level = 2|900|Jacob", DisplayName = "level: same, the earlier time")]
+        [DataRow("level = 2|50|Jacob", "level = 2|50|Terrence", DisplayName = "level: same time, the name that sorts first")]
+        [DataRow("id = 0fffffff", "id = 1a2b3c4d", DisplayName = "id: the one that sorts first")]
+        [DataRow("paid = first|7", "paid = first|80", DisplayName = "paid: the earlier time")]
+        [DataRow("world = Mars|86400.123456789|Ares", "world = Mars|86400.12345679|Ares", DisplayName = "a time is kept to the last digit")]
+        public void OfTwoLinesAboutTheSameThingOneStays(string stays, string goes) =>
+            CollectionAssert.AreEqual(new[] { stays }, Joined(new[] { stays }, new[] { goes }));
+
+        [TestMethod]
+        public void WhatIsNotTheSameThingStaysTwice()
+        {
+            var a = new[] { "job = research|Mars|1|2", "photo = Mars|43200|Jacob", "world = Titan|5|Jacob" };
+            var b = new[] { "job = research2|Mars|3|4", "job = research3|Mars|5|6", "job = search|Mars|0|1", "photo = Mars|43200|Terrence", "photo = Mars|43201|Jacob", "photo = Mars|43200|Jacob|2", "world = Venus|5|Jacob" };
+            CollectionAssert.AreEqual(a.Concat(b).OrderBy(l => l, StringComparer.Ordinal).ToArray(), Joined(a, b));
+        }
+
+        [TestMethod]
+        public void ALineTheModCannotReadIsNotCarriedOver()
+        {
+            var bad = new[] { "level = 12|5|Jacob", "level = x|5|Jacob", "signal = Mars|soon|1", "photo = Mars", "job = search|Mars|1", "job = search||1|2" };
+            var game = Sky(true, "world = Venus|5|Jacob");
+            Assert.IsNull(ScenarioDataUpdater.KeepDiscoveries(Scenario, Sky(true, bad), game));
+            CollectionAssert.AreEqual(new[] { "world = Venus|5|Jacob" }, Lines(game));
+            // And a good line of the server comes in beside a bad one of the game.
+            game = Sky(true, "level = x|5|Jacob");
+            ScenarioDataUpdater.KeepDiscoveries(Scenario, Sky(true, "level = 2|5|Jacob"), game);
+            CollectionAssert.Contains(Lines(SaveAndLoad(game)), "level = 2|5|Jacob");
+        }
+
+        [TestMethod]
+        public void TheServerStoresBothObservatories()
+        {
+            ScenarioStoreSystem.CurrentScenarios[Scenario] = Sky(true, "world = Mars|600|Jacob", "level = 2|50|Jacob");
+            try
+            {
+                ScenarioDataUpdater.RawConfigNodeInsertOrUpdate(Scenario, "{\n" + Sky(true, "world = Venus|700|Terrence") + "\n}");
+                SpinWait.SpinUntil(() => ScenarioStoreSystem.CurrentScenarios[Scenario].GetValues("world").Count == 2, 5000);
+                CollectionAssert.AreEqual(new[] { "level = 2|50|Jacob", "world = Mars|600|Jacob", "world = Venus|700|Terrence" }, Lines(ScenarioStoreSystem.CurrentScenarios[Scenario]));
+            }
+            finally
+            {
+                ScenarioStoreSystem.CurrentScenarios.TryRemove(Scenario, out _);
+            }
+        }
+
+        #endregion
+
         [TestMethod]
         public void TheServerStoresBoth()
         {

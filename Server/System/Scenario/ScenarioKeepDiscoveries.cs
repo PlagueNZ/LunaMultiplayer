@@ -23,6 +23,7 @@ namespace Server.System.Scenario
             {
                 case "ResearchBodies": kept = KeepBodies(existing, incoming, "RBGameSettings", "BODY", "body", KeepResearch); break;
                 case "SCANcontroller": kept = KeepBodies(existing, incoming, "Progress", "Body", "Name", KeepMap); break;
+                case "PiMPObservatoryScenario": kept = KeepObservatory(existing, incoming); break;
                 default: return null;
             }
             return kept.Count == 0 ? null : string.Join(", ", kept);
