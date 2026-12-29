@@ -36,6 +36,15 @@ namespace Server.System
 
         public static void RunBackup()
         {
+            // PiMP (pimp.41): a universe that waits to be created has nothing to save, and a StartTime.txt would start it.
+            if (UniverseCreation.Waiting) return;
+
+            SaveNow();
+        }
+
+        /// <summary>PiMP (pimp.41): RunBackup, also while the universe is being created (UniverseCreation.Create).</summary>
+        internal static void SaveNow()
+        {
             lock (LockObj)
             {
                 LunaLog.Debug("Performing backups...");

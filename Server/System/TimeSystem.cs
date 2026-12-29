@@ -10,7 +10,7 @@ namespace Server.System
 {
     public static class TimeSystem
     {
-        private static string StartTimeFile { get; } = Path.Combine(ServerContext.UniverseDirectory, "StartTime.txt");
+        private static string StartTimeFile => Path.Combine(ServerContext.UniverseDirectory, "StartTime.txt");
 
         public static void Reset()
         {
@@ -26,6 +26,17 @@ namespace Server.System
             content += $"{TimeContext.StartTime:s}";
 
             FileHandler.WriteToFile(StartTimeFile, content);
+        }
+
+        /// <summary>PiMP (pimp.41): the start time as saved, or false when there is none or it cannot be read.</summary>
+        internal static bool TryReadStartTime(out DateTime startTime)
+        {
+            startTime = default;
+            if (!FileHandler.FileExists(StartTimeFile)) return false;
+
+            var line = FileHandler.ReadFileLines(StartTimeFile)
+                .Select(l => l.Trim()).LastOrDefault(l => l.Length > 0 && !l.StartsWith("#"));
+            return DateTime.TryParseExact(line, "s", CultureInfo.InvariantCulture, DateTimeStyles.None, out startTime);
         }
 
         #region Private methods

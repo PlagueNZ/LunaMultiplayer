@@ -124,6 +124,7 @@ namespace Server
 
                 Universe.CheckUniverse();
                 LoadSettingsAndGroups();
+                global::Server.System.UniverseCreation.CheckAtStart();   // PiMP (30 Dec 2026): a new universe may wait for an admin
                 VesselStoreSystem.LoadExistingVessels();
                 var scenariosCreated = ScenarioSystem.GenerateDefaultScenarios();
                 ScenarioStoreSystem.LoadExistingScenarios(scenariosCreated);

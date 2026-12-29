@@ -22,6 +22,22 @@ namespace Server.System
             FileHandler.CreateFile(Path.Combine(KerbalsPath, "Valentina Kerman.txt"), Resources.Valentina_Kerman);
         }
 
+        /// <summary>
+        /// PiMP (pimp.41): the first crew of a new universe, in place of the default four. None sent: they stay.
+        /// </summary>
+        internal static void ReplaceKerbals(string folder, KerbalInfo[] kerbals)
+        {
+            if (kerbals.Length == 0) return;
+
+            FileHandler.FolderCreate(folder);
+            var keep = kerbals.Select(k => Path.Combine(folder, $"{k.KerbalName}.txt")).ToArray();
+            for (var i = 0; i < kerbals.Length; i++)
+                FileHandler.WriteToFile(keep[i], kerbals[i].KerbalData, kerbals[i].NumBytes);
+
+            foreach (var file in FileHandler.GetFilesInPath(folder).Where(f => !keep.Contains(f)))
+                FileHandler.FileDelete(file);
+        }
+
         public static void HandleKerbalProto(ClientStructure client, KerbalProtoMsgData data)
         {
             LunaLog.Debug($"Saving kerbal {data.Kerbal.KerbalName} from {client.PlayerName}");

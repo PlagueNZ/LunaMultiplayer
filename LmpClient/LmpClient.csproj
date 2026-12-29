@@ -160,6 +160,8 @@
     <Compile Include="Systems\Scenario\ModBuildings.cs" />
     <Compile Include="Systems\Scenario\ScenarioOrder.cs" />
     <Compile Include="Systems\PartCatalogSys\PartCatalog.cs" />
+    <Compile Include="Systems\SettingsSys\UniverseCreation.cs" />
+    <Compile Include="Systems\SettingsSys\UniverseCreationWindow.cs" />
     <Compile Include="Systems\SettingsSys\UniverseDifficulty.cs" />
     <Compile Include="Systems\ManeuverNodeSys\FlightPlanGuard.cs" />
     <Compile Include="Utilities\MapFilters.cs" />

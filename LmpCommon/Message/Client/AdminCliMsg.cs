@@ -24,6 +24,8 @@ namespace LmpCommon.Message.Client
             [(ushort)AdminMessageType.Nuke] = typeof(AdminNukeMsgData),
             [(ushort)AdminMessageType.RestartServer] = typeof(AdminRestartServerMsgData),
             [(ushort)AdminMessageType.SetGameParameters] = typeof(AdminSetGameParametersMsgData),
+            [(ushort)AdminMessageType.UniverseClaim] = typeof(AdminUniverseClaimMsgData),
+            [(ushort)AdminMessageType.UniverseCreate] = typeof(AdminUniverseCreateMsgData),
         };
 
         public override ClientMessageType MessageType => ClientMessageType.Admin;

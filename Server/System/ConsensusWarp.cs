@@ -58,6 +58,7 @@ namespace Server.System
             lock (Gate)
             {
                 if (!Enabled) return "not started: WarpMode is not Consensus";
+                if (UniverseCreation.Waiting) return "not started: the universe has not been created yet";
                 if (!(rate > 1)) return "not started: rate must be above 1";
                 if (_clock != null && _clock.IsWarping && !_clock.HasLanded(NowTicks, StartTicks)) return "not started: a warp is running (" + _clock + ")";
                 var sub = WarpContext.LatestSubspace;

@@ -103,6 +103,9 @@ namespace Server.System
         /// <summary>Re-checks who is solo; on a change, logs it and tells every game.</summary>
         public static void UpdateSolo(string why)
         {
+            // pimp.41: nobody leads a clock that stands still; UniverseCreation.Create calls again.
+            if (UniverseCreation.Waiting) return;
+
             lock (Gate)
             {
                 // pimp.29: games on ConsensusAutoYesPlayers (Mission Control) don't count as players here.

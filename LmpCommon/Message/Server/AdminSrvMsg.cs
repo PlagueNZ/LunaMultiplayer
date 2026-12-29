@@ -20,6 +20,7 @@ namespace LmpCommon.Message.Server
         {
             [(ushort)AdminMessageType.Reply] = typeof(AdminReplyMsgData),
             [(ushort)AdminMessageType.GameParametersChanged] = typeof(AdminGameParametersChangedMsgData),
+            [(ushort)AdminMessageType.UniverseState] = typeof(AdminUniverseStateMsgData),
         };
 
         public override ServerMessageType MessageType => ServerMessageType.Admin;

@@ -40,8 +40,9 @@ namespace Server.Context
         /// clock, plus the most advanced subspace's offset. LMP never removes the latest subspace and saves
         /// it in Subspace.txt, so this only moves forward. Under WarpMode None the only subspace is 0 at
         /// offset 0. Same formula the bridge's PrincipiaWorker.GameTime() has used since 0.5.1.
+        /// pimp.41 (30 Dec 2026): it stands at 0 while the universe waits to be created (UniverseCreation).
         /// </summary>
-        public static double UniverseTime =>
+        public static double UniverseTime => global::Server.System.UniverseCreation.Waiting ? 0 :
             (LmpCommon.Time.LunaNetworkTime.UtcNow - TimeContext.StartTime).TotalSeconds + LatestSubspaceTime;
 
         /// <summary>The most advanced subspace's offset, 0 with no subspaces (or emptied mid-read).</summary>

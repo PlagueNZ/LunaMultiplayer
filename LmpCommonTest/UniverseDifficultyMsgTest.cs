@@ -87,7 +87,7 @@ namespace LmpCommonTest
             // An older server's reply ends at PrintMotdInChat: cut the new fields off the wire
             // (Lidgren writes a bool as one bit, a string as its length prefix and bytes).
             var full = Wire(Reply(true, Node), out var n);
-            var tail = 1 + 8 * (LengthPrefix(Node) + Encoding.UTF8.GetByteCount(Node));
+            var tail = 1 + 8 * (LengthPrefix(Node) + Encoding.UTF8.GetByteCount(Node)) + UniverseCreationMsgTest.SettingsTailBits;
             var r = Read(full, n - tail);
             Assert.IsFalse(r.GameParametersSet);
             Assert.AreEqual(string.Empty, r.GameParametersNode);

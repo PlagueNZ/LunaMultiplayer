@@ -39,7 +39,7 @@ namespace LmpClient.Systems.SettingsSys
                 LunaLog.Log($"[LMP]: [PiMP] Universe difficulty applied from the server: {tabs} tab(s), preset {game.Parameters.preset}");
         }
 
-        private static bool Load(Game game, string text, out int tabs)
+        internal static bool Load(Game game, string text, out int tabs)
         {
             tabs = 0;
             try
@@ -137,7 +137,7 @@ namespace LmpClient.Systems.SettingsSys
             });
         }
 
-        private static GameParameters Copy(GameParameters pars)
+        internal static GameParameters Copy(GameParameters pars)
         {
             var node = new ConfigNode();
             pars.Save(node);

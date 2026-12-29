@@ -91,6 +91,13 @@ namespace Server.Message
             if (msgData.GameParametersSet)
                 LunaLog.Debug($"[PiMP] universe difficulty sent to {client.PlayerName} ({gameParameters.Length} chars of {UniverseDifficulty.FileName})");
 
+            // PiMP (pimp.41): a universe that waits to be created makes the game wait too. The start time once more:
+            // the universe may have been created since the handshake reply.
+            msgData.UniverseWaiting = UniverseCreation.Waiting;
+            msgData.UniverseMayCreate = msgData.UniverseWaiting && UniverseCreation.MayCreate(client);
+            msgData.UniverseCreator = msgData.UniverseWaiting ? UniverseCreation.CreatorName : string.Empty;
+            msgData.ServerStartTime = TimeContext.StartTime.Ticks;
+
             MessageQueuer.SendToClient<SetingsSrvMsg>(client, msgData);
         }
     }

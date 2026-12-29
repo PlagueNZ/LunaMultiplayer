@@ -82,6 +82,7 @@ namespace LmpClient.Systems.Network
                     ChangeRoutineExecutionInterval(RoutineExecution.Update, nameof(NetworkUpdate), 0);
                     return;
                 case ClientState.Connected:
+                    UniverseCreation.OnConnecting();   // PiMP (pimp.41)
                     HandshakeSystem.Singleton.Enabled = true;
                     MainSystem.Singleton.Status = "Connected";
                     MainSystem.NetworkState = ClientState.Handshaking;
@@ -113,6 +114,12 @@ namespace LmpClient.Systems.Network
                     MainSystem.Singleton.Status = "Settings synced";
                     if (SettingsSystem.ValidateSettings())
                     {
+                        // PiMP (30 Dec 2026): the server's universe waits for an admin to create it, and so does this game.
+                        if (UniverseCreation.HasToWait())
+                        {
+                            MainSystem.Singleton.Status = UniverseCreation.Status;
+                            break;
+                        }
                         KerbalSystem.Singleton.Enabled = true;
                         VesselProtoSystem.Singleton.Enabled = true;
                         VesselSyncSystem.Singleton.Enabled = true;

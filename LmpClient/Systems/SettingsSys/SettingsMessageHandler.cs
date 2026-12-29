@@ -15,6 +15,8 @@ namespace LmpClient.Systems.SettingsSys
         public void HandleMessage(IServerMessageBase msg)
         {
             if (!(msg.Data is SettingsReplyMsgData msgData)) return;
+            // PiMP (pimp.41): a repeated request answered late, from before the universe was created.
+            if (UniverseCreation.IsOutOfDate(msgData)) return;
 
             SettingsSystem.ServerSettings.WarpMode = msgData.WarpMode;
             SettingsSystem.ServerSettings.GameMode = msgData.GameMode;
@@ -111,6 +113,9 @@ namespace LmpClient.Systems.SettingsSys
 
             //Never allow quickload, it's useless in a multiplayer game
             SettingsSystem.ServerSettings.ServerParameters.Flight.CanQuickLoad = false;
+
+            // PiMP (pimp.41): the universe may still have to be created. Last, as it uses the settings above.
+            UniverseCreation.OnSettings(msgData);
 
             MainSystem.NetworkState = ClientState.SettingsSynced;
         }

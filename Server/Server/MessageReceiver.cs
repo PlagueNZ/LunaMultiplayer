@@ -9,6 +9,7 @@ using Server.Log;
 using Server.Message;
 using Server.Message.Base;
 using Server.Plugin;
+using Server.System;
 using System;
 using System.Collections.Generic;
 
@@ -53,6 +54,14 @@ namespace Server.Server
 
             var message = DeserializeMessage(msg);
             if (message == null) return;
+
+            // PiMP (pimp.41): the universe has not been created yet. Before the plugins: there is nothing for them either.
+            if (UniverseCreation.Waiting && client.Authenticated && !message.VersionMismatch && !UniverseCreation.Answers(message.MessageType))
+            {
+                LunaLog.Normal($"[PiMP] {client.PlayerName} sent a {message.MessageType} message to a universe that has not been created yet: its client is too old to wait");
+                MessageQueuer.SendConnectionEnd(client, UniverseCreation.ClientTooOldText);
+                return;
+            }
 
             LmpPluginHandler.FireOnMessageReceived(client, message);
             //A plugin has handled this message and requested suppression of the default behavior

@@ -39,6 +39,8 @@ namespace Server.Client
             {
                 client.ConnectionStatus = ConnectionStatus.Disconnected;
                 LmpPluginHandler.FireOnClientDisconnect(client);
+                // PiMP (pimp.41): the player who was creating the universe left.
+                global::Server.System.UniverseCreation.Release(client, "left");
                 // PiMP (W4.3): a proposal or group warp that depends on this player.
                 global::Server.System.ConsensusWarp.OnDisconnect(client);
                 // PiMP solo warp S1: the one left may now be alone.

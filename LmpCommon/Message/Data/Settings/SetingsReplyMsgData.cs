@@ -80,6 +80,17 @@ namespace LmpCommon.Message.Data.Settings
         public bool GameParametersSet;
         public string GameParametersNode = string.Empty;
 
+        /// <summary>
+        /// PiMP 0.31.0-pimp.41 (30 Dec 2026, plan Create the universe in the game): the universe was not created
+        /// yet and this game has to wait; whether this player may create it; and who is creating it now. Then the
+        /// universe's start (UTC ticks): the handshake's is out of date when the universe was created in between.
+        /// Written after GameParametersNode and read only when bits remain, as above.
+        /// </summary>
+        public bool UniverseWaiting;
+        public bool UniverseMayCreate;
+        public string UniverseCreator = string.Empty;
+        public long ServerStartTime;
+
         public override string ClassName { get; } = nameof(SettingsReplyMsgData);
 
         internal override void InternalSerialize(NetOutgoingMessage lidgrenMsg)
@@ -146,6 +157,10 @@ namespace LmpCommon.Message.Data.Settings
             lidgrenMsg.Write(PrintMotdInChat);
             lidgrenMsg.Write(GameParametersSet);
             lidgrenMsg.Write(GameParametersNode ?? string.Empty);
+            lidgrenMsg.Write(UniverseWaiting);
+            lidgrenMsg.Write(UniverseMayCreate);
+            lidgrenMsg.Write(UniverseCreator ?? string.Empty);
+            lidgrenMsg.Write(ServerStartTime);
         }
 
         internal override void InternalDeserialize(NetIncomingMessage lidgrenMsg)
@@ -220,13 +235,28 @@ namespace LmpCommon.Message.Data.Settings
                 GameParametersSet = false;
                 GameParametersNode = string.Empty;
             }
+            if (lidgrenMsg.Position < lidgrenMsg.LengthBits)
+            {
+                UniverseWaiting = lidgrenMsg.ReadBoolean();
+                UniverseMayCreate = lidgrenMsg.ReadBoolean();
+                UniverseCreator = lidgrenMsg.ReadString();
+                ServerStartTime = lidgrenMsg.ReadInt64();
+            }
+            else
+            {
+                UniverseWaiting = false;
+                UniverseMayCreate = false;
+                UniverseCreator = string.Empty;
+                ServerStartTime = 0;
+            }
         }
 
         internal override int InternalGetMessageSize()
         {
             return base.InternalGetMessageSize() + sizeof(WarpMode) + sizeof(GameMode) + sizeof(TerrainQuality) + sizeof(GameDifficulty) +
                 sizeof(bool) * 24 + sizeof(int) * 9 + sizeof(float) * 19 + ConsoleIdentifier.GetByteCount() +
-                sizeof(bool) + (GameParametersNode ?? string.Empty).GetByteCount();
+                sizeof(bool) + (GameParametersNode ?? string.Empty).GetByteCount() +
+                sizeof(bool) * 2 + (UniverseCreator ?? string.Empty).GetByteCount() + sizeof(long);
         }
     }
 }

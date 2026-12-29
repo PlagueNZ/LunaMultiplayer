@@ -47,7 +47,7 @@ namespace Server.Message
                     case AdminMessageType.SetGameParameters:
                         // PiMP universe difficulty (S2, 30 Nov 2026): the admin's whole PARAMETERS node, saved for every join.
                         var gp = (AdminSetGameParametersMsgData)message.Data;
-                        msgData.Response = global::Server.System.UniverseDifficulty.Save(gp.GameParametersNode, client.PlayerName) ? AdminResponse.Ok : AdminResponse.Error;
+                        msgData.Response = !global::Server.System.UniverseCreation.Waiting && global::Server.System.UniverseDifficulty.Save(gp.GameParametersNode, client.PlayerName) ? AdminResponse.Ok : AdminResponse.Error;
                         if (msgData.Response == AdminResponse.Ok)
                         {
                             // S3 (30 Nov 2026): every game online gets the new difficulty now, the admin's own included.
@@ -57,6 +57,15 @@ namespace Server.Message
                             changed.SetBy = client.PlayerName;
                             MessageQueuer.SendToAllClients<AdminSrvMsg>(changed);
                         }
+                        break;
+                    case AdminMessageType.UniverseClaim:
+                        // PiMP (pimp.41): the state message is the answer; a reply only says that it cannot be done.
+                        if (global::Server.System.UniverseCreation.Claim(client, ((AdminUniverseClaimMsgData)message.Data).Claim)) return;
+                        msgData.Response = AdminResponse.Error;
+                        break;
+                    case AdminMessageType.UniverseCreate:
+                        if (global::Server.System.UniverseCreation.Create(client, (AdminUniverseCreateMsgData)message.Data)) return;
+                        msgData.Response = AdminResponse.Error;
                         break;
                     case AdminMessageType.RestartServer:
                         LunaLog.Debug($"{client.PlayerName}: Requested a server restart");
