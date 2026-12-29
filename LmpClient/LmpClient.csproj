@@ -160,6 +160,7 @@
     <Compile Include="Systems\Scenario\ModBuildings.cs" />
     <Compile Include="Systems\Scenario\ScenarioOrder.cs" />
     <Compile Include="Systems\PartCatalogSys\PartCatalog.cs" />
+    <Compile Include="Systems\SettingsSys\NewUniverseDialog.cs" />
     <Compile Include="Systems\SettingsSys\UniverseCreation.cs" />
     <Compile Include="Systems\SettingsSys\UniverseCreationWindow.cs" />
     <Compile Include="Systems\SettingsSys\UniverseDifficulty.cs" />

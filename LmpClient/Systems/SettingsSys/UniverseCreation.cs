@@ -16,9 +16,10 @@ namespace LmpClient.Systems.SettingsSys
     /// PiMP 0.31.0-pimp.41 (30 Dec 2026; Documents/plans/2026-12-30_Create_the_universe_in_the_game.md, stage S3).
     /// A server's new universe may wait until an admin has created it. This game then stops joining after the
     /// settings (NetworkSystem, ClientState.SettingsSynced), still at the main menu, where nothing has loaded and
-    /// every mod's setting can still be chosen. An admin types the password and gets KSP's own new-game settings
-    /// window. On Accept the settings, starting values and first crew go to the server. Everybody who waits goes
-    /// on joining as soon as the server says that the universe exists.
+    /// every mod's setting can still be chosen. An admin types the password and gets KSP's new-game window
+    /// (<see cref="NewUniverseDialog"/>, pimp.42): game type, flag and KSP's own difficulty settings. On Create the
+    /// type, settings, starting values and first crew go to the server. Everybody who waits goes on joining as soon
+    /// as the server says that the universe exists.
     /// </summary>
     internal static class UniverseCreation
     {
@@ -28,7 +29,7 @@ namespace LmpClient.Systems.SettingsSys
             Waiting,
             /// <summary>The password was sent.</summary>
             Asking,
-            /// <summary>KSP's settings window is open.</summary>
+            /// <summary>The new-game window is open.</summary>
             Choosing,
             /// <summary>The new universe was sent.</summary>
             Creating
@@ -37,8 +38,7 @@ namespace LmpClient.Systems.SettingsSys
         private const string InputLock = "LMP_UniverseCreation";
 
         private static bool _created;   // while this game waited, on this connection (IsOutOfDate)
-        private static string _draft;   // the settings of an attempt the server could not save
-        private static DifficultyOptionsMenu _menu;
+        private static NewUniverseDialog _dialog;   // kept after an attempt the server could not save, with all that was chosen
 
         /// <summary>This game waits for the server's universe to be created.</summary>
         internal static bool Holding { get; private set; }
@@ -60,7 +60,6 @@ namespace LmpClient.Systems.SettingsSys
         {
             End();
             _created = false;
-            _draft = null;
         }
 
         /// <summary>
@@ -117,7 +116,8 @@ namespace LmpClient.Systems.SettingsSys
             Creator = string.Empty;
             Problem = string.Empty;
             InputLockManager.RemoveControlLock(InputLock);
-            CloseMenu();
+            _dialog?.Close();
+            _dialog = null;
         }
 
         #endregion
@@ -135,6 +135,7 @@ namespace LmpClient.Systems.SettingsSys
                 TimeSyncSystem.ServerStartTime = state.ServerStartTime;
                 SettingsSystem.ServerSettings.GameParametersSet = !string.IsNullOrEmpty(state.GameParametersNode);
                 SettingsSystem.ServerSettings.GameParametersNode = state.GameParametersNode;
+                if (state.GameMode >= 0) SettingsSystem.ServerSettings.GameMode = (GameMode)state.GameMode;
                 _created = true;
                 End();
                 if (state.Creator != SettingsSystem.CurrentSettings.PlayerName)
@@ -146,7 +147,7 @@ namespace LmpClient.Systems.SettingsSys
             // Nobody has it: news about somebody else. The answer to this game's question names a player.
             if (CurrentStep != Step.Asking || Creator.Length == 0) return;
 
-            if (Creator == SettingsSystem.CurrentSettings.PlayerName) OpenMenu();
+            if (Creator == SettingsSystem.CurrentSettings.PlayerName) OpenDialog();
             else CurrentStep = Step.Waiting;
         }
 
@@ -188,50 +189,61 @@ namespace LmpClient.Systems.SettingsSys
             SendClaim(true);
         }
 
-        private static void OpenMenu()
+        private static void OpenDialog()
         {
             CurrentStep = Step.Choosing;
             try
             {
-                var mode = MainSystem.Singleton.ConvertGameMode(SettingsSystem.ServerSettings.GameMode);
-                _menu = DifficultyOptionsMenu.Create(mode, StartValues(mode), true, OnMenuClosed);
+                if (_dialog == null)
+                    _dialog = new NewUniverseDialog(ServerMode, SettingsSystem.CurrentSettings.SelectedFlag, StartValues, Create, () => CancelChoosing(string.Empty));
+                _dialog.Open();
             }
             catch (Exception e)
             {
-                LunaLog.LogError($"[LMP]: [PiMP] KSP's settings window did not open: {e}");
-                CancelChoosing("KSP's settings window did not open; KSP.log says why.");
+                LunaLog.LogError($"[LMP]: [PiMP] The new-game window did not open: {e}");
+                CancelChoosing("The new-game window did not open; KSP.log says why.");
             }
         }
 
-        // The server's own settings, or those of the last attempt. A copy: the window changes what it is given.
+        private static Game.Modes ServerMode => MainSystem.Singleton.ConvertGameMode(SettingsSystem.ServerSettings.GameMode);
+
+        private static GameMode ToLmp(Game.Modes mode) =>
+            mode == Game.Modes.CAREER ? GameMode.Career : mode == Game.Modes.SCIENCE_SANDBOX ? GameMode.Science : GameMode.Sandbox;
+
+        // For the type the server is set to: the server's own settings. For another type: KSP's for a new game of that
+        // type, as in KSP's window, except that reverting stays as the server has it. Always a copy, as KSP's settings
+        // window changes what it is given.
         private static GameParameters StartValues(Game.Modes mode)
         {
-            var game = NewGame(mode, UniverseDifficulty.Copy(SettingsSystem.ServerSettings.ServerParameters));
+            var server = SettingsSystem.ServerSettings.ServerParameters;
+            if (mode != ServerMode)
+            {
+                var parameters = GameParameters.GetDefaultParameters(mode, GameParameters.Preset.Normal);
+                parameters.Flight.CanRestart = server.Flight.CanRestart;
+                parameters.Flight.CanLeaveToEditor = server.Flight.CanLeaveToEditor;
+                return parameters;
+            }
+
+            var game = NewGame(mode, UniverseDifficulty.Copy(server));
             MainSystem.Singleton.SetAdvancedParams(game);
             MainSystem.Singleton.SetCommNetParams(game);
             UniverseDifficulty.Apply(game);
-            if (_draft != null) UniverseDifficulty.Load(game, _draft, out _);
             return game.Parameters;
         }
 
         private static Game NewGame(Game.Modes mode, GameParameters parameters) =>
             new Game { Mode = mode, Parameters = parameters, additionalSystems = new ConfigNode(), flightState = new FlightState() };
 
-        private static void OnMenuClosed(GameParameters parameters, bool accepted)
+        private static void Create()
         {
-            _menu = null;
             if (!Holding || CurrentStep != Step.Choosing) return;   // disconnected meanwhile
-
-            if (!accepted || parameters == null)
-            {
-                CancelChoosing(string.Empty);
-                return;
-            }
-
             try
             {
-                Send(parameters);
+                Send(_dialog.Mode, _dialog.Parameters);
                 CurrentStep = Step.Creating;
+                // The game that starts after this shows it and sends it to the server (MainSystem.CreateBlankGame).
+                SettingsSystem.CurrentSettings.SelectedFlag = _dialog.FlagUrl;
+                SettingsSystem.SaveSettings();
             }
             catch (Exception e)
             {
@@ -242,26 +254,12 @@ namespace LmpClient.Systems.SettingsSys
 
         private static void CancelChoosing(string problem)
         {
+            _dialog?.Close();
+            _dialog = null;
             CurrentStep = Step.Waiting;
             Creator = string.Empty;
             Problem = problem;
             SendClaim(false);
-        }
-
-        private static void CloseMenu()
-        {
-            var menu = _menu;
-            _menu = null;
-            if (menu == null) return;
-            try
-            {
-                // Private in KSP. It also takes the window's input lock away, so the main menu can be used again.
-                HarmonyLib.AccessTools.Method(typeof(DifficultyOptionsMenu), "Dismiss").Invoke(menu, new object[] { false });
-            }
-            catch (Exception e)
-            {
-                LunaLog.LogError($"[LMP]: [PiMP] KSP's settings window did not close: {e}");
-            }
         }
 
         #endregion
@@ -276,23 +274,23 @@ namespace LmpClient.Systems.SettingsSys
             AdminSystem.Singleton.MessageSender.SendMessage(msgData);
         }
 
-        private static void Send(GameParameters parameters)
+        private static void Send(Game.Modes mode, GameParameters parameters)
         {
             var node = new ConfigNode("PARAMETERS");
             parameters.Save(node);
-            _draft = node.ToString();
 
-            var crew = FirstCrew(MainSystem.Singleton.ConvertGameMode(SettingsSystem.ServerSettings.GameMode), parameters);
+            var crew = FirstCrew(mode, parameters);
             var msgData = NetworkMain.CliMsgFactory.CreateNewMessageData<AdminUniverseCreateMsgData>();
             msgData.AdminPassword = AdminSystem.Singleton.AdminPassword;
-            msgData.GameParametersNode = _draft;
+            msgData.GameMode = (int)ToLmp(mode);
+            msgData.GameParametersNode = node.ToString();
             msgData.StartingFunds = parameters.Career.StartingFunds;
             msgData.StartingScience = parameters.Career.StartingScience;
             msgData.StartingReputation = parameters.Career.StartingReputation;
             msgData.Kerbals = crew;
             msgData.KerbalsCount = crew.Length;
             AdminSystem.Singleton.MessageSender.SendMessage(msgData);
-            LunaLog.Log($"[LMP]: [PiMP] New universe sent to the server: {node.CountNodes} settings tab(s), funds {msgData.StartingFunds}, {crew.Length} kerbals");
+            LunaLog.Log($"[LMP]: [PiMP] New universe sent to the server: {ToLmp(mode)}, {node.CountNodes} settings tab(s), funds {msgData.StartingFunds}, {crew.Length} kerbals");
         }
 
         /// <summary>

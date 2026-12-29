@@ -1,4 +1,5 @@
 using Lidgren.Network;
+using LmpCommon.Enums;
 using LmpCommon.Message;
 using LmpCommon.Message.Client;
 using LmpCommon.Message.Data.Admin;
@@ -69,6 +70,7 @@ namespace LmpCommonTest
                 return new KerbalInfo { KerbalName = n, KerbalData = bytes, NumBytes = bytes.Length };
             }).ToArray();
             d.KerbalsCount = names.Length;
+            d.GameMode = (int)GameMode.Science;
 
             var r = (AdminUniverseCreateMsgData)Cli.Deserialize(Wire(Cli.CreateNew<AdminCliMsg>(d)), Environment.TickCount).Data;
             Assert.AreEqual("p", r.AdminPassword);
@@ -76,6 +78,7 @@ namespace LmpCommonTest
             Assert.AreEqual(123456.5f, r.StartingFunds);
             Assert.AreEqual(12.25f, r.StartingScience);
             Assert.AreEqual(-3f, r.StartingReputation);
+            Assert.AreEqual((int)GameMode.Science, r.GameMode);
             Assert.AreEqual(names.Length, r.KerbalsCount);
             for (var i = 0; i < names.Length; i++)
             {
@@ -93,12 +96,30 @@ namespace LmpCommonTest
             d.Creator = "Jacob";
             d.ServerStartTime = new DateTime(2026, 12, 30, 1, 2, 3, DateTimeKind.Utc).Ticks;
             d.GameParametersNode = "PARAMETERS\n{\n}\n";
+            d.GameMode = (int)GameMode.Sandbox;
             var r = (AdminUniverseStateMsgData)Srv.Deserialize(Wire(Srv.CreateNew<AdminSrvMsg>(d)), Environment.TickCount).Data;
+            Assert.AreEqual((int)GameMode.Sandbox, r.GameMode);
             Assert.IsFalse(r.Waiting);
             Assert.AreEqual("Jacob", r.Creator);
             Assert.AreEqual(d.ServerStartTime, r.ServerStartTime);
             Assert.AreEqual("PARAMETERS\n{\n}\n", r.GameParametersNode);
             Assert.AreEqual(string.Empty, r.AdminPassword);
+        }
+
+        [TestMethod]
+        public void TestAGameOrServerOfPimp41SaysNothingAboutTheType()
+        {
+            // The type is the last thing written. Read twice: the data objects are pooled, and the first says Career.
+            foreach (var cut in new[] { 0, 32 })
+            {
+                var c = Cli.CreateNewMessageData<AdminUniverseCreateMsgData>();
+                c.AdminPassword = "p"; c.GameParametersNode = "PARAMETERS\n{\n}\n"; c.KerbalsCount = 0; c.GameMode = (int)GameMode.Career;
+                Assert.AreEqual(cut == 0 ? (int)GameMode.Career : -1, ((AdminUniverseCreateMsgData)Cli.Deserialize(Wire(Cli.CreateNew<AdminCliMsg>(c), cut), Environment.TickCount).Data).GameMode);
+
+                var s = Srv.CreateNewMessageData<AdminUniverseStateMsgData>();
+                s.AdminPassword = ""; s.Creator = "A"; s.GameParametersNode = "x"; s.GameMode = (int)GameMode.Career;
+                Assert.AreEqual(cut == 0 ? (int)GameMode.Career : -1, ((AdminUniverseStateMsgData)Srv.Deserialize(Wire(Srv.CreateNew<AdminSrvMsg>(s), cut), Environment.TickCount).Data).GameMode);
+            }
         }
 
         [TestMethod]

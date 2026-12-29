@@ -28,8 +28,8 @@ namespace Server.Settings.Definition
         [XmlComment(Value = "Admin password for the server. Leave it empty if you don't want to allow server administration from KSP. Max 30 chars")]
         public string AdminPassword { get; set; } = "";
 
-        [XmlComment(Value = "PiMP: a new universe waits until an admin has joined and created it in KSP's own new-game window (all settings, every mod's included, the starting funds and the first crew). " +
-                            "Needs an admin password, and LMP 0.31.0-pimp.41 or newer for every player. An existing universe is not affected")]
+        [XmlComment(Value = "PiMP: a new universe waits until an admin has joined and created it in KSP's own new-game window (the game type, all settings, every mod's included, the starting funds and the first crew). " +
+                            "Needs an admin password, and LMP 0.31.0-pimp.42 or newer for every player. An existing universe is not affected")]
         public bool CreateUniverseInGame { get; set; } = false;
 
         [XmlComment(Value = "Specify the server's MOTD (message of the day). 255 chars max")]

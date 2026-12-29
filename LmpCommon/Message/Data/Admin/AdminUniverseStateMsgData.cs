@@ -27,6 +27,9 @@ namespace LmpCommon.Message.Data.Admin
         /// <summary>Once created: the universe's settings, as in the settings reply.</summary>
         public string GameParametersNode = string.Empty;
 
+        /// <summary>pimp.42, once created: its game type, a <see cref="LmpCommon.Enums.GameMode"/>. -1 while it waits, and from a pimp.41 server.</summary>
+        public int GameMode = -1;
+
         internal override void InternalSerialize(NetOutgoingMessage lidgrenMsg)
         {
             base.InternalSerialize(lidgrenMsg);
@@ -34,6 +37,7 @@ namespace LmpCommon.Message.Data.Admin
             lidgrenMsg.Write(Creator ?? string.Empty);
             lidgrenMsg.Write(ServerStartTime);
             lidgrenMsg.Write(GameParametersNode ?? string.Empty);
+            lidgrenMsg.Write(GameMode);
         }
 
         internal override void InternalDeserialize(NetIncomingMessage lidgrenMsg)
@@ -43,11 +47,12 @@ namespace LmpCommon.Message.Data.Admin
             Creator = lidgrenMsg.ReadString();
             ServerStartTime = lidgrenMsg.ReadInt64();
             GameParametersNode = lidgrenMsg.ReadString();
+            GameMode = lidgrenMsg.Position < lidgrenMsg.LengthBits ? lidgrenMsg.ReadInt32() : -1;
         }
 
         internal override int InternalGetMessageSize()
         {
-            return base.InternalGetMessageSize() + sizeof(bool) + (Creator ?? string.Empty).GetByteCount() + sizeof(long) + (GameParametersNode ?? string.Empty).GetByteCount();
+            return base.InternalGetMessageSize() + sizeof(bool) + (Creator ?? string.Empty).GetByteCount() + sizeof(long) + (GameParametersNode ?? string.Empty).GetByteCount() + sizeof(int);
         }
     }
 }

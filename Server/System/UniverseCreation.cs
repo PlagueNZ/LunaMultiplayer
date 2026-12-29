@@ -34,7 +34,7 @@ namespace Server.System
         public const int MaxKerbals = 100;
 
         /// <summary>What a client without this feature is told; such a client goes on joining and cannot wait.</summary>
-        public const string ClientTooOldText = "This server's universe has not been created yet. Waiting for it, or creating it, needs the PiMP LMP client 0.31.0-pimp.41 or newer.";
+        public const string ClientTooOldText = "This server's universe has not been created yet. Waiting for it, or creating it, needs the PiMP LMP client 0.31.0-pimp.42 or newer.";
 
         private static readonly object Gate = new object();
         private static volatile bool _waiting;
@@ -196,6 +196,8 @@ namespace Server.System
                 {
                     if (!UniverseDifficulty.Save(data.GameParametersNode, client.PlayerName)) return false;
 
+                    // Before the starting values: which of those exist depends on it.
+                    if (data.GameMode >= 0) SetGameMode((GameMode)data.GameMode);
                     ScenarioDataUpdater.SetStartingValues(data.StartingFunds, data.StartingScience, data.StartingReputation);
                     KerbalSystem.ReplaceKerbals(KerbalSystem.KerbalsPath, data.Kerbals.Take(data.KerbalsCount).ToArray());
 
@@ -221,11 +223,41 @@ namespace Server.System
                 _waiting = false;
             }
 
-            LunaLog.Normal($"[PiMP] Universe created by {client.PlayerName}: funds {data.StartingFunds}, science {data.StartingScience}, reputation {data.StartingReputation}, " +
+            LunaLog.Normal($"[PiMP] Universe created by {client.PlayerName}: {GeneralSettings.SettingsStore.GameMode}, funds {data.StartingFunds}, science {data.StartingScience}, reputation {data.StartingReputation}, " +
                            $"{(data.KerbalsCount > 0 ? data.KerbalsCount + " kerbals" : "the server's own four kerbals")}; it starts now, {TimeContext.StartTime:s}");
             ConsensusWarp.UpdateSolo("the universe was created");
             SendStateToAll(client.PlayerName);
             return true;
+        }
+
+        /// <summary>
+        /// pimp.42: the admin chose the game type. It goes into GeneralSettings.xml, where everything reads it, so the
+        /// universe has the same type after a restart. The scenarios of the other types go and those of this one come.
+        /// </summary>
+        private static void SetGameMode(GameMode mode)
+        {
+            var before = GeneralSettings.SettingsStore.GameMode;
+            if (mode != before)
+            {
+                GeneralSettings.SettingsStore.GameMode = mode;
+                try
+                {
+                    new GeneralSettings().Save();
+                }
+                catch
+                {
+                    GeneralSettings.SettingsStore.GameMode = before;
+                    throw;
+                }
+                LunaLog.Normal($"[PiMP] Game type: {mode} (GeneralSettings.xml said {before})");
+            }
+
+            bool OnDisk(string name) => File.Exists(Path.Combine(ScenarioSystem.ScenariosPath, name + ScenarioSystem.ScenarioFileFormat));
+            var had = ScenarioStoreSystem.CurrentScenarios.Keys.Where(OnDisk).ToArray();
+            ScenarioSystem.GenerateDefaultScenarios();
+            foreach (var name in had.Where(n => !OnDisk(n)))
+                ScenarioStoreSystem.CurrentScenarios.TryRemove(name, out _);
+            ScenarioStoreSystem.LoadExistingScenarios(false);
         }
 
         /// <summary>What is wrong with a new universe a client sent, or null.</summary>
@@ -233,6 +265,8 @@ namespace Server.System
         {
             foreach (var value in new[] { data.StartingFunds, data.StartingScience, data.StartingReputation })
                 if (float.IsNaN(value) || float.IsInfinity(value)) return "a starting value is not a number";
+
+            if (data.GameMode != -1 && !Enum.IsDefined(typeof(GameMode), data.GameMode)) return $"game type {data.GameMode}";
 
             if (data.KerbalsCount < 0 || data.KerbalsCount > MaxKerbals || data.KerbalsCount > data.Kerbals.Length)
                 return $"{data.KerbalsCount} kerbals";
@@ -264,6 +298,7 @@ namespace Server.System
             msg.Waiting = _waiting;
             msg.Creator = createdBy ?? CreatorName;
             msg.ServerStartTime = _waiting ? 0 : TimeContext.StartTime.Ticks;
+            msg.GameMode = _waiting ? -1 : (int)GeneralSettings.SettingsStore.GameMode;
             msg.GameParametersNode = !_waiting && UniverseDifficulty.TryRead(out var text) ? text : string.Empty;
             return msg;
         }

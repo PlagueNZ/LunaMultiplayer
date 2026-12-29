@@ -25,6 +25,8 @@ namespace ServerTest
         private string _universe;
         private string _savedUniverse, _savedVessels, _savedPassword, _savedAutoYes, _savedScenarios;
         private bool _savedCreateInGame;
+        private string _savedConfig;
+        private GameMode _savedMode;
         private DateTime _savedStart;
         private Dictionary<int, Subspace> _savedSubspaces;
         private Dictionary<string, ConfigNode> _savedStore;
@@ -43,6 +45,8 @@ namespace ServerTest
             _savedScenarios = ScenarioSystem.ScenariosPath;
             _savedPassword = GeneralSettings.SettingsStore.AdminPassword;
             _savedCreateInGame = GeneralSettings.SettingsStore.CreateUniverseInGame;
+            _savedConfig = ServerContext.ConfigDirectory;
+            _savedMode = GeneralSettings.SettingsStore.GameMode;
             _savedAutoYes = WarpSettings.SettingsStore.ConsensusAutoYesPlayers;
             _savedStart = TimeContext.StartTime;
             _savedSubspaces = new Dictionary<int, Subspace>(WarpContext.Subspaces);
@@ -50,6 +54,7 @@ namespace ServerTest
 
             _universe = Path.Combine(Path.GetTempPath(), "lmp-create-" + Guid.NewGuid());
             ServerContext.UniverseDirectory = _universe;
+            ServerContext.ConfigDirectory = Path.Combine(_universe, "Config");
             VesselStoreSystem.VesselsPath = Path.Combine(_universe, "Vessels");
             ScenarioSystem.ScenariosPath = Path.Combine(_universe, "Scenarios");
             Directory.CreateDirectory(VesselStoreSystem.VesselsPath);
@@ -78,6 +83,8 @@ namespace ServerTest
             ScenarioSystem.ScenariosPath = _savedScenarios;
             GeneralSettings.SettingsStore.AdminPassword = _savedPassword;
             GeneralSettings.SettingsStore.CreateUniverseInGame = _savedCreateInGame;
+            GeneralSettings.SettingsStore.GameMode = _savedMode;
+            ServerContext.ConfigDirectory = _savedConfig;
             WarpSettings.SettingsStore.ConsensusAutoYesPlayers = _savedAutoYes;
             TimeContext.StartTime = _savedStart;
             WarpContext.Subspaces.Clear();
@@ -165,6 +172,24 @@ namespace ServerTest
         }
 
         [TestMethod]
+        public void TestTheStatusPageSaysThatItWaitsAndForWhom()
+        {
+            var page = new Server.Web.Structures.CurrentState();
+            StartWith(GameMode.Career);
+            page.Refresh();
+            Assert.IsTrue(page.UniverseWaiting);
+            Assert.AreEqual("", page.UniverseCreator);
+            var a = Player("A");
+            UniverseCreation.Claim(a, true);
+            page.Refresh();
+            Assert.AreEqual("A", page.UniverseCreator);
+            Assert.IsTrue(UniverseCreation.Create(a, NewUniverse("Juliya Ivanova")));
+            page.Refresh();
+            Assert.IsFalse(page.UniverseWaiting);
+            Assert.AreEqual("", page.UniverseCreator);
+        }
+
+        [TestMethod]
         public void TestOneCreatorAtATime()
         {
             UniverseCreation.CheckAtStart();
@@ -231,6 +256,89 @@ namespace ServerTest
             Assert.AreEqual(start, TimeContext.StartTime, "with the same start time to the tick");
 
             Assert.IsFalse(UniverseCreation.Create(a, NewUniverse()), "nobody can create it again");
+        }
+
+        // pimp.42: as MainServer does at a start.
+        private static void StartWith(GameMode mode)
+        {
+            GeneralSettings.SettingsStore.GameMode = mode;
+            foreach (var f in Directory.GetFiles(ScenarioSystem.ScenariosPath)) File.Delete(f);
+            ScenarioStoreSystem.CurrentScenarios.Clear();
+            UniverseCreation.CheckAtStart();
+            ScenarioSystem.GenerateDefaultScenarios();
+            ScenarioStoreSystem.LoadExistingScenarios(false);
+        }
+
+        private static string ConfigFile => Path.Combine(ServerContext.ConfigDirectory, "GeneralSettings.xml");
+        private static string Scenario(string name) => Path.Combine(ScenarioSystem.ScenariosPath, name + ".txt");
+
+        [TestMethod]
+        public void TestTheAdminChoosesTheGameType()
+        {
+            var career = new[] { "Funding", "Reputation", "ContractSystem", "StrategySystem", "ScenarioUpgradeableFacilities", "ScenarioContractEvents" };
+            foreach (var from in new[] { GameMode.Career, GameMode.Science, GameMode.Sandbox })
+            foreach (var to in new[] { GameMode.Career, GameMode.Science, GameMode.Sandbox })
+            {
+                File.Delete(StartFile); File.Delete(SettingsFile);
+                if (Directory.Exists(ServerContext.ConfigDirectory)) Directory.Delete(ServerContext.ConfigDirectory, true);
+                StartWith(from);
+                Assert.IsTrue(UniverseCreation.Waiting);
+                var a = Player("A");
+                UniverseCreation.Claim(a, true);
+                var d = NewUniverse("Juliya Ivanova");
+                d.GameMode = (int)to;
+                Assert.IsTrue(UniverseCreation.Create(a, d), $"{from} to {to}");
+
+                Assert.AreEqual(to, GeneralSettings.SettingsStore.GameMode);
+                if (from != to) StringAssert.Contains(File.ReadAllText(ConfigFile), $"<GameMode>{to}</GameMode>", "also after a restart");
+                foreach (var name in career)
+                {
+                    Assert.AreEqual(to == GameMode.Career, File.Exists(Scenario(name)), $"{from} to {to}: {name} on disk");
+                    Assert.AreEqual(to == GameMode.Career, ScenarioStoreSystem.CurrentScenarios.ContainsKey(name), $"{from} to {to}: {name} in memory");
+                }
+                Assert.AreEqual(to != GameMode.Sandbox, File.Exists(Scenario("ResearchAndDevelopment")), $"{from} to {to}: science on disk");
+                Assert.AreEqual(to != GameMode.Sandbox, ScenarioStoreSystem.CurrentScenarios.ContainsKey("ResearchAndDevelopment"), $"{from} to {to}: science in memory");
+                Assert.IsTrue(File.Exists(Scenario("ProgressTracking")) && ScenarioStoreSystem.CurrentScenarios.ContainsKey("ProgressTracking"));
+                if (to == GameMode.Career) StringAssert.Contains(File.ReadAllText(Scenario("Funding")), "funds = 123456.5");
+                if (to != GameMode.Sandbox) StringAssert.Contains(File.ReadAllText(Scenario("ResearchAndDevelopment")), "sci = 7");
+            }
+        }
+
+        [TestMethod]
+        public void TestAGameTypeThatIsNotSentOrDoesNotExistChangesNothing()
+        {
+            StartWith(GameMode.Science);
+            var a = Player("A");
+            UniverseCreation.Claim(a, true);
+            foreach (var bad in new[] { 3, 4, -2, int.MaxValue })
+            {
+                var d = NewUniverse("Juliya Ivanova");
+                d.GameMode = bad;
+                Assert.IsFalse(UniverseCreation.Create(a, d), $"type {bad}");
+                Assert.IsTrue(UniverseCreation.Waiting);
+            }
+            Assert.IsTrue(UniverseCreation.Create(a, NewUniverse("Juliya Ivanova")), "from a pimp.41 client");
+            Assert.AreEqual(GameMode.Science, GeneralSettings.SettingsStore.GameMode);
+            Assert.IsFalse(File.Exists(ConfigFile), "nothing to save");
+        }
+
+        [TestMethod]
+        public void TestAGameTypeThatCannotBeSavedLeavesItWaiting()
+        {
+            StartWith(GameMode.Career);
+            var a = Player("A");
+            UniverseCreation.Claim(a, true);
+            Directory.CreateDirectory(ConfigFile);   // a folder in its place
+            var d = NewUniverse("Juliya Ivanova");
+            d.GameMode = (int)GameMode.Sandbox;
+            Assert.IsFalse(UniverseCreation.Create(a, d));
+            Assert.IsTrue(UniverseCreation.Waiting);
+            Assert.AreEqual(GameMode.Career, GeneralSettings.SettingsStore.GameMode);
+            Assert.IsTrue(File.Exists(Scenario("Funding")));
+
+            Directory.Delete(ConfigFile);
+            Assert.IsTrue(UniverseCreation.Create(a, d));
+            Assert.AreEqual(GameMode.Sandbox, GeneralSettings.SettingsStore.GameMode);
         }
 
         [TestMethod]

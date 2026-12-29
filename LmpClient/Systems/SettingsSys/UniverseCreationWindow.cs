@@ -8,7 +8,7 @@ namespace LmpClient.Systems.SettingsSys
     /// <summary>
     /// PiMP (pimp.41): what a player sees at the main menu while the server's universe waits to be created
     /// (<see cref="UniverseCreation"/>). An admin types the password here; anybody else leaves it open and joins
-    /// when it is done. IMGUI for the masked password, as UniverseDifficultyPopup. Hidden while KSP's settings
+    /// when it is done. IMGUI for the masked password, as UniverseDifficultyPopup. Hidden while the new-game
     /// window is open, and gone when the waiting ends.
     /// </summary>
     internal class UniverseCreationWindow : MonoBehaviour
@@ -78,7 +78,7 @@ namespace LmpClient.Systems.SettingsSys
             }
 
             GUILayout.Label("This server's universe has not been created yet. With the admin password you can create it now: " +
-                            "you choose every setting, mods' included, as for a new game. " +
+                            "you choose the game type, the flag and every setting, mods' included, as for a new game. " +
                             "Not an admin? Leave this open; you join as soon as it is ready.");
             if (UniverseCreation.Problem.Length > 0)
             {

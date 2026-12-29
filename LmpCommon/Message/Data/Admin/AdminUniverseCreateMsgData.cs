@@ -26,6 +26,9 @@ namespace LmpCommon.Message.Data.Admin
         public int KerbalsCount;
         public KerbalInfo[] Kerbals = new KerbalInfo[0];
 
+        /// <summary>pimp.42: the chosen game type, a <see cref="LmpCommon.Enums.GameMode"/>. -1, or from a pimp.41 client: the type the server is set to.</summary>
+        public int GameMode = -1;
+
         internal override void InternalSerialize(NetOutgoingMessage lidgrenMsg)
         {
             base.InternalSerialize(lidgrenMsg);
@@ -36,6 +39,7 @@ namespace LmpCommon.Message.Data.Admin
             lidgrenMsg.Write(KerbalsCount);
             for (var i = 0; i < KerbalsCount; i++)
                 Kerbals[i].Serialize(lidgrenMsg);
+            lidgrenMsg.Write(GameMode);
         }
 
         internal override void InternalDeserialize(NetIncomingMessage lidgrenMsg)
@@ -54,6 +58,7 @@ namespace LmpCommon.Message.Data.Admin
                     Kerbals[i] = new KerbalInfo();
                 Kerbals[i].Deserialize(lidgrenMsg);
             }
+            GameMode = lidgrenMsg.Position < lidgrenMsg.LengthBits ? lidgrenMsg.ReadInt32() : -1;
         }
 
         internal override int InternalGetMessageSize()
@@ -62,7 +67,7 @@ namespace LmpCommon.Message.Data.Admin
             for (var i = 0; i < KerbalsCount; i++)
                 kerbals += Kerbals[i].GetByteCount();
 
-            return base.InternalGetMessageSize() + (GameParametersNode ?? string.Empty).GetByteCount() + sizeof(float) * 3 + sizeof(int) + kerbals;
+            return base.InternalGetMessageSize() + (GameParametersNode ?? string.Empty).GetByteCount() + sizeof(float) * 3 + sizeof(int) * 2 + kerbals;
         }
     }
 }
