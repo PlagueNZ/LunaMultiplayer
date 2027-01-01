@@ -81,6 +81,23 @@ namespace ServerTest
         }
 
         [TestMethod]
+        public void SuppliesCountFromTheGameThatAnswers()
+        {
+            Assert.IsTrue(_join.MaySendSupplies(Probe, "Terrence"), "nobody is named yet");
+            _locks[Probe] = "Jacob";
+            Send("Jacob", Group("vessels2", Craft(Probe, 50)));
+            Assert.IsTrue(_join.MaySendSupplies(Probe, "Jacob"));
+            Assert.IsFalse(_join.MaySendSupplies(Probe, "Terrence"), "he only watches");
+            _locks.Clear();
+            Assert.IsFalse(_join.MaySendSupplies(Probe, "Terrence"), "Jacob is at the Space Center and goes on");
+            _locks[Probe] = "Terrence";
+            Assert.IsTrue(_join.MaySendSupplies(Probe, "Terrence"), "the lock is enough");
+            _locks[Probe] = "Jacob";
+            _online.Remove("Jacob");
+            Assert.IsTrue(_join.MaySendSupplies(Probe, "Terrence"), "Jacob left");
+        }
+
+        [TestMethod]
         public void ACraftTheGameHasNotReceivedStaysAndARemovedOneGoes()
         {
             Send("Jacob", Group("vessels2", Craft(Probe, 50), Craft(Station, 7)));

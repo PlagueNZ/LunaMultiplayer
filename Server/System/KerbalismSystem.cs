@@ -51,6 +51,12 @@ namespace Server.System
             LunaLog.Debug($"[PiMP] Kerbalism from {sender} joined; news of {news.Length} characters sent to {clients.Length - 1} other game(s)");
         }
 
+        /// <summary>A craft's supplies in the background, and while it is flown (PiMP, 1 Jan 2027).</summary>
+        public static bool MaySendSupplies(string sender, Guid craft)
+        {
+            lock (Rules) return Rules.MaySendSupplies(craft.ToString(), sender);
+        }
+
         /// <summary>To a game that joins, with the scenarios: until it knows who answers, it would pay for others' data too.</summary>
         public static void Welcome(ClientStructure client)
         {

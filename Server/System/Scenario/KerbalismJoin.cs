@@ -92,6 +92,17 @@ namespace Server.System.Scenario
             return wanted;
         }
 
+        /// <summary>
+        /// Whether this game's supplies for the craft count. Only looks: who answers changes with the scenario, not here.
+        /// With no lock and nobody named, or the named game gone, anybody's do.
+        /// </summary>
+        public bool MaySendSupplies(string craftId, string sender)
+        {
+            var owner = LockOwner(craftId);
+            if (owner != null && Online(owner)) return owner == sender;
+            return !_craft.TryGetValue(craftId, out var answer) || answer.Player == sender || !Online(answer.Player);
+        }
+
         private void JoinCraft(ConfigNode existing, ConfigNode incoming, string sender, DateTime now, StringBuilder news)
         {
             var have = ByName(Child(existing, Craft));

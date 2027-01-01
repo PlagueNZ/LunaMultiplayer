@@ -47,7 +47,9 @@ namespace Server.Message
                     MessageQueuer.RelayMessage<VesselSrvMsg>(client, messageData);
                     break;
                 case VesselMessageType.Resource:
-                    VesselDataUpdater.WriteResourceDataToFile(messageData);
+                    // PiMP: supplies come from the one game that answers for the craft; the others count on their own, older copy.
+                    if (!KerbalismSystem.MaySendSupplies(client.PlayerName, messageData.VesselId)) break;
+                    VesselDataUpdater.WriteResourceDataToFile(messageData, client.PlayerName);
                     MessageQueuer.RelayMessage<VesselSrvMsg>(client, messageData);
                     break;
                 case VesselMessageType.PartSyncField:

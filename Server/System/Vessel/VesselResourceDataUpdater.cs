@@ -2,7 +2,6 @@
 using System;
 using System.Collections.Concurrent;
 using System.Globalization;
-using System.Threading.Tasks;
 
 namespace Server.System.Vessel
 {
@@ -28,36 +27,42 @@ namespace Server.System.Vessel
         /// We received a resource information from a player
         /// Then we rewrite the vesselproto with that last information so players that connect later received an update vesselproto
         /// </summary>
-        public static void WriteResourceDataToFile(VesselBaseMsgData message)
+        public static void WriteResourceDataToFile(VesselBaseMsgData message, string sender)
         {
             if (!(message is VesselResourceMsgData msgData)) return;
             if (VesselContext.RemovedVessels.ContainsKey(msgData.VesselId)) return;
 
-            if (!LastResourcesUpdateDictionary.TryGetValue(msgData.VesselId, out var lastUpdated) || (DateTime.Now - lastUpdated).TotalMilliseconds > FileResourcesUpdateIntervalMs)
+            // PiMP (1 Jan 2027): the craft being flown sends every 2,5 s, so one may be skipped. A craft in the background
+            // (PiMP's bridge, SupplyKeeper) sends about once a minute and once more as its game leaves: each of those counts.
+            if (LockSystem.LockQuery.ControlLockBelongsToPlayer(msgData.VesselId, sender))
             {
+                if (LastResourcesUpdateDictionary.TryGetValue(msgData.VesselId, out var lastUpdated) && (DateTime.Now - lastUpdated).TotalMilliseconds <= FileResourcesUpdateIntervalMs) return;
                 LastResourcesUpdateDictionary.AddOrUpdate(msgData.VesselId, DateTime.Now, (key, existingVal) => DateTime.Now);
+            }
 
-                _ = Task.Run(() =>
-                {
-                    lock (Semaphore.GetOrAdd(msgData.VesselId, new object()))
-                    {
-                        if (!VesselStoreSystem.CurrentVessels.TryGetValue(msgData.VesselId, out var vessel)) return;
+            lock (Semaphore.GetOrAdd(msgData.VesselId, new object()))
+            {
+                if (VesselStoreSystem.CurrentVessels.TryGetValue(msgData.VesselId, out var vessel))
+                    WriteResources(vessel, msgData.Resources, msgData.ResourcesCount);
+            }
+        }
 
-                        foreach (var resource in msgData.Resources)
-                        {
-                            var part = vessel.GetPart(resource.PartFlightId);
-                            if (part != null)
-                            {
-                                var resourceNode = part.Resources.GetSingle(resource.ResourceName).Value;
-                                if (resourceNode != null)
-                                {
-                                    resourceNode.UpdateValue("amount", resource.Amount.ToString(CultureInfo.InvariantCulture));
-                                    resourceNode.UpdateValue("flowState", resource.FlowState.ToString(CultureInfo.InvariantCulture));
-                                }
-                            }
-                        }
-                    }
-                });
+        /// <summary>
+        /// PiMP: only the first <paramref name="count"/> entries belong to the message, the array can be longer. A part or a resource
+        /// the server does not have is passed over; before, it threw and the rest of the craft was lost with it.
+        /// </summary>
+        internal static void WriteResources(Classes.Vessel vessel, VesselResourceInfo[] resources, int count)
+        {
+            for (var i = 0; i < count && i < resources.Length; i++)
+            {
+                var resource = resources[i];
+                if (resource?.ResourceName == null || double.IsNaN(resource.Amount) || double.IsInfinity(resource.Amount)) continue;
+
+                var node = vessel.Parts.GetSingle(resource.PartFlightId)?.Value?.Resources.GetSingle(resource.ResourceName)?.Value;
+                if (node == null) continue;
+
+                node.UpdateValue("amount", resource.Amount.ToString(CultureInfo.InvariantCulture));
+                node.UpdateValue("flowState", resource.FlowState.ToString(CultureInfo.InvariantCulture));
             }
         }
     }
